@@ -5,11 +5,12 @@ texto. Comenzamos con un diccionario de palabras y avanzamos hacia colecciones
 de documentos. Consulta la [ruta de estudio](ROADMAP.md) y el
 [protocolo experimental](docs/experimentos.md).
 
-## Fase 0 · Probar la conexión
+## Fase 1 · Buscar palabras
 
-El comando `demo` intercambia resultados **sintéticos** entre Rust y Python.
-Cada identificador produce dos filas fijas para comprobar el transporte.
-La búsqueda real empieza en la fase 1.
+El [ejercicio resuelto](docs/fase1/README.md) explica la distancia de Levenshtein,
+la búsqueda por radio y los k vecinos más cercanos. El motor calcula cada distancia
+en Rust y el cliente Python presenta las respuestas.
+Consulta también el [primer experimento reproducible](docs/fase1/informe.md).
 
 Se necesita Rust estable con Cargo (edición 2024, Rust 1.85 o posterior)
 y Python 3.11 o posterior. Si instalaste rustup mediante Homebrew en macOS,
@@ -18,20 +19,16 @@ Los ejemplos se ejecutan desde la raíz del proyecto.
 
 ```sh
 cargo build --locked --offline
-./target/debug/proximidad demo ejemplo
-python3 -B -m laboratorio.demo ./target/debug/proximidad ejemplo 'lote,2'
+printf 'casa\n' | python3 -B -m laboratorio.buscar ./target/debug/proximidad ejemplos/palabras.txt radio 1
+printf 'casa\n' | ./target/debug/proximidad knn 2 ejemplos/palabras.txt
 ```
 
-Salida de Rust para el primer identificador:
-
-```csv
-query_id,rank,item_id,distance,elapsed_ns,evaluations
-ejemplo,1,doc-a,0,0,0
-ejemplo,2,doc-b,1,0,0
-```
-
-Los dos últimos ceros indican que todavía no se ejecutó una búsqueda.
-La [arquitectura](docs/arquitectura.md) describe qué significa cada campo.
+Con radio 1 se recuperan **casa** (0), **casas** (1) y **cosa** (1).
+Con dos vecinos se conservan **casa** y **casas**. En el empate gana la línea
+anterior del diccionario. Para introducir una palabra de forma interactiva,
+ejecuta el comando de Python sin la tubería inicial. Para procesar un lote,
+envía una consulta por línea. La [arquitectura](docs/arquitectura.md)
+describe el formato CSV y cómo se conservan las consultas sin resultados.
 
 ## Verificación local
 

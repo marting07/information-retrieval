@@ -5,9 +5,10 @@ orienta el modelado, la evaluación y la indexación. El programa consultado no
 identifica al docente. Esta secuencia es una adaptación propia que incorpora
 artículos de Edgar Chávez y sus colaboradores.
 
-**Estado actual.** Fase 0 en revisión en la [PR 1](https://github.com/marting07/information-retrieval/pull/1).
-El ejecutable solo genera filas sintéticas. Cada entrega se verifica por separado
-antes de empezar a usarla como referencia.
+**Estado actual.** La [fase 0](https://github.com/marting07/information-retrieval/pull/1)
+ya se integró en la rama principal. La [fase 1](docs/fase1/README.md) incluye
+el recorrido exhaustivo y su [experimento de referencia](docs/fase1/informe.md).
+La siguiente estructura prevista es el BKT.
 
 ## Palabras
 
