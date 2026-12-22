@@ -50,7 +50,7 @@ el lote completo en memoria. Para grandes volúmenes usar lotes acotados.
 La opción `--bkt` antes de `radio` o `knn` construye un [árbol BK](fase2a/README.md)
 después de cargar el diccionario. Este se mantiene inmutable mientras exista
 el índice. La carga y construcción se realizan una sola vez por proceso.
-En Python se activa con `buscar(..., bkt=True)`. Sin esta opción el formato
+En Python se activa con `buscar(..., bkt=True)`. Sin seleccionar ningún índice el formato
 de la fase 1 permanece intacto.
 
 | Campo adicional | Alcance | Significado |
@@ -66,6 +66,34 @@ El campo `evaluations` cuenta pivotes visitados. Los nodos descartados son
 `nodes - evaluations`. Los identificadores duplicados comparten el cálculo de
 su pivote. El cliente recoge las cinco medidas en `Respuesta.bkt`, que vale
 `None` para una búsqueda exhaustiva.
+
+## Índice opcional de la fase 2b
+
+Usa `--fqt B` antes de `radio` o `knn` o llama a `buscar(..., fqt=B)` desde Python.
+La [capacidad](fase2b/README.md) B es un entero positivo y cuenta cadenas
+distintas por hoja. Elige un solo índice por proceso. Se conserva el árbol
+para todo el lote. La caché de distancias se reinicia en cada consulta.
+
+El CSV del FQT conserva las ocho columnas del barrido. Añade en orden las
+siguientes columnas, disponibles como `Respuesta.fqt` en el cliente.
+
+| Campo adicional | Alcance | Significado |
+| --- | --- | --- |
+| `build_ns` | Lote | Tiempo de agrupación y construcción, en nanosegundos. |
+| `build_evaluations` | Lote | Distancias calculadas al particionar. |
+| `nodes` | Lote | Nodos internos y hojas del FQT. |
+| `index_bytes` | Lote | Capacidad de vectores persistentes. Excluye diccionario, asignador y temporales. |
+| `levels` | Lote | Número de niveles con pivote. Puede valer cero. |
+| `pruned_branches` | Consulta | Subárboles descartados por su cota. |
+| `pivot_evaluations` | Consulta | Distancias nuevas a pivotes, una por nivel alcanzado. |
+| `pivot_reuses` | Consulta | Nodos internos que reutilizaron una distancia del nivel. |
+| `leaf_evaluations` | Consulta | Distancias nuevas a grupos en hojas visitadas. |
+| `leaf_reuses` | Consulta | Grupos de hojas que recuperaron la distancia de su pivote en caché. |
+
+En el FQT, `evaluations = pivot_evaluations + leaf_evaluations`.
+Los reusos no suman cálculos de distancia. Una misma medición se repite en
+cada fila de resultado de la consulta. También se conserva en la fila de
+rango cero cuando no hay vecinos.
 
 ## Compatibilidad con la fase 0
 

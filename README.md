@@ -45,6 +45,21 @@ En el ejemplo, ambas consultas evalúan tres de las cuatro palabras. El
 [informe comparativo](docs/fase2a/informe.md) muestra cuándo se amortiza el
 costo de recorrer el árbol y cuándo conviene el recorrido exhaustivo.
 
+## Fase 2b · Compartir un pivote por nivel
+
+El [árbol de consultas fijas](docs/fase2b/README.md) reutiliza la distancia
+a un pivote en todos los nodos de su nivel. La opción `--fqt B` limita a B
+las cadenas distintas por hoja. Prueba el ejemplo con capacidad 1.
+
+```sh
+printf 'ab\n' | ./target/debug/proximidad --fqt 1 radio 1 ejemplos/fqt.txt
+printf 'ab\n' | python3 -B -m laboratorio.buscar --fqt 1 ./target/debug/proximidad ejemplos/fqt.txt knn 2
+```
+
+El radio 1 devuelve **ab**, **aa**, **ac** y **bb**. La consulta de dos vecinos
+devuelve **ab** y **aa**. Consulta el [informe de la fase 2b](docs/fase2b/informe.md)
+para comparar el barrido, el BKT y tres capacidades del FQT.
+
 ## Verificación local
 
 ```sh

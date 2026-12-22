@@ -9,11 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 CABECERA = "query_id,rank,item_id,word,distance,elapsed_ns,evaluations,load_ns".split(",")
-
-
 EXTRA_BKT = "build_ns,build_evaluations,nodes,index_bytes,pruned_branches".split(",")
-
-
 EXTRA_FQT = (
     "build_ns,build_evaluations,nodes,index_bytes,levels,pruned_branches,"
     "pivot_evaluations,pivot_reuses,leaf_evaluations,leaf_reuses"
@@ -143,9 +139,9 @@ def main() -> None:
             print(f"  BKT · {indice.nodos} nodos · {indice.ramas_podadas} ramas podadas")
         if respuesta.fqt is not None:
             fijo = respuesta.fqt
-            print(f"  FQT · {fijo.evaluaciones_pivote} distancias a pivotes · "
-                  f"{fijo.usos_cache_nivel} reutilizaciones entre nodos · "
-                  f"{fijo.evaluaciones_hoja} distancias en hojas")
+            print(f"  FQT · Pivotes evaluados {fijo.evaluaciones_pivote} · "
+                  f"Reutilizaciones entre nodos {fijo.usos_cache_nivel} · "
+                  f"Distancias en hojas {fijo.evaluaciones_hoja}")
         if not respuesta.vecinos:
             print("  Sin coincidencias")
         for j, vecino in enumerate(respuesta.vecinos, 1):
