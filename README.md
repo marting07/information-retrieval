@@ -30,6 +30,21 @@ ejecuta el comando de Python sin la tubería inicial. Para procesar un lote,
 envía una consulta por línea. La [arquitectura](docs/arquitectura.md)
 describe el formato CSV y cómo se conservan las consultas sin resultados.
 
+## Fase 2a · Buscar con un árbol BK
+
+El [árbol BK](docs/fase2a/README.md) descarta ramas por desigualdad triangular.
+Activa `--bkt` para construir el índice una vez por lote. Sin esta opción se
+mantiene el recorrido exhaustivo.
+
+```sh
+printf 'casa\n' | ./target/debug/proximidad --bkt radio 1 ejemplos/palabras.txt
+printf 'casa\n' | python3 -B -m laboratorio.buscar --bkt ./target/debug/proximidad ejemplos/palabras.txt knn 2
+```
+
+En el ejemplo, ambas consultas evalúan tres de las cuatro palabras. El
+[informe comparativo](docs/fase2a/informe.md) muestra cuándo se amortiza el
+costo de recorrer el árbol y cuándo conviene el recorrido exhaustivo.
+
 ## Verificación local
 
 ```sh
