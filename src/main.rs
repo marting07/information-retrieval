@@ -1,9 +1,10 @@
-//! Búsqueda exhaustiva o con BKT por líneas UTF-8 y demostración del transporte.
+//! Búsqueda exhaustiva, BKT o FQT por líneas UTF-8 y demostración del transporte.
 #![forbid(unsafe_code)]
 
-use proximidad::{BkTree, Dictionary, Search};
+use proximidad::{BkTree, Dictionary, FqTree, Search};
 use std::env;
 use std::io::{self, BufRead, Write};
+use std::num::NonZeroUsize;
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -29,25 +30,53 @@ fn demo(mut output: impl Write, queries: &[String]) -> io::Result<()> {
     Ok(())
 }
 
-fn search(mut output: impl Write, mode: Search, path: &str, indexed: bool) -> io::Result<()> {
+enum Method {
+    Scan,
+    Bkt,
+    Fqt(NonZeroUsize),
+}
+
+enum Index<'a> {
+    Scan,
+    Bkt(BkTree<'a>),
+    Fqt(FqTree<'a>),
+}
+
+fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> io::Result<()> {
     let start = Instant::now();
     let dictionary = Dictionary::from_text(&std::fs::read_to_string(path)?);
     let load_ns = start.elapsed().as_nanos();
     let start = Instant::now();
-    let tree = indexed.then(|| BkTree::new(&dictionary));
+    let index = match method {
+        Method::Scan => Index::Scan,
+        Method::Bkt => Index::Bkt(BkTree::new(&dictionary)),
+        Method::Fqt(capacity) => Index::Fqt(FqTree::new(&dictionary, capacity)),
+    };
     let build_ns = start.elapsed().as_nanos();
-    let index_stats = tree.as_ref().map(|t| {
-        format!(
-            ",{build_ns},{},{},{}",
-            t.build_evaluations(),
-            t.node_count(),
-            t.allocated_bytes()
-        )
-    });
-    let extra = if indexed {
-        ",build_ns,build_evaluations,nodes,index_bytes,pruned_branches"
-    } else {
-        ""
+    let (extra, index_stats) = match &index {
+        Index::Scan => ("", String::new()),
+        Index::Bkt(t) => (
+            ",build_ns,build_evaluations,nodes,index_bytes,pruned_branches",
+            format!(
+                ",{build_ns},{},{},{}",
+                t.build_evaluations(),
+                t.node_count(),
+                t.allocated_bytes()
+            ),
+        ),
+        Index::Fqt(t) => (
+            concat!(
+                ",build_ns,build_evaluations,nodes,index_bytes,levels,",
+                "pruned_branches,pivot_evaluations,pivot_reuses,leaf_evaluations,leaf_reuses"
+            ),
+            format!(
+                ",{build_ns},{},{},{},{}",
+                t.build_evaluations(),
+                t.node_count(),
+                t.allocated_bytes(),
+                t.level_count()
+            ),
+        ),
     };
     writeln!(
         output,
@@ -57,19 +86,38 @@ fn search(mut output: impl Write, mode: Search, path: &str, indexed: bool) -> io
         let query = line?;
         let id = i + 1;
         let start = Instant::now();
-        let (results, pruned) = match &tree {
-            Some(tree) => {
+        // Terminar la medición antes de formatear las columnas de diagnóstico.
+        let (results, elapsed, extra) = match &index {
+            Index::Scan => (
+                dictionary.search(&query, mode),
+                start.elapsed().as_nanos(),
+                String::new(),
+            ),
+            Index::Bkt(tree) => {
                 let found = tree.search(&query, mode);
-                (found.results, found.pruned_branches)
+                (
+                    found.results,
+                    start.elapsed().as_nanos(),
+                    format!("{index_stats},{}", found.pruned_branches),
+                )
             }
-            None => (dictionary.search(&query, mode), 0),
+            Index::Fqt(tree) => {
+                let found = tree.search(&query, mode);
+                (
+                    found.results,
+                    start.elapsed().as_nanos(),
+                    format!(
+                        "{index_stats},{},{},{},{},{}",
+                        found.pruned_branches,
+                        found.pivot_evaluations,
+                        found.pivot_reuses,
+                        found.leaf_evaluations,
+                        found.leaf_reuses
+                    ),
+                )
+            }
         };
-        let elapsed = start.elapsed().as_nanos();
         let count = results.evaluations;
-        let extra = match &index_stats {
-            Some(stats) => format!("{stats},{pruned}"),
-            None => String::new(),
-        };
         if results.hits.is_empty() {
             writeln!(output, "{id},0,,,,{elapsed},{count},{load_ns}{extra}")?;
         }
@@ -92,10 +140,20 @@ fn search(mut output: impl Write, mode: Search, path: &str, indexed: bool) -> io
 fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let mut output = io::BufWriter::new(io::stdout().lock());
-    let indexed = args.first().is_some_and(|arg| arg == "--bkt");
-    let result = match &args[usize::from(indexed)..] {
+    let (method, rest) = match args.as_slice() {
+        [flag, tail @ ..] if flag == "--bkt" => (Method::Bkt, tail),
+        [flag, size, tail @ ..] if flag == "--fqt" => {
+            let Ok(capacity) = size.parse() else {
+                eprintln!("La capacidad de hoja del FQT debe ser un entero positivo.");
+                return ExitCode::from(2);
+            };
+            (Method::Fqt(capacity), tail)
+        }
+        _ => (Method::Scan, args.as_slice()),
+    };
+    let result = match rest {
         [cmd, ids @ ..]
-            if !indexed
+            if matches!(method, Method::Scan)
                 && cmd == "demo"
                 && !ids.is_empty()
                 && ids.iter().all(|s| !s.trim().is_empty()) =>
@@ -112,11 +170,11 @@ fn main() -> ExitCode {
                 eprintln!("Se requiere un radio entero ≥ 0 o un k entero ≥ 1.");
                 return ExitCode::from(2);
             };
-            search(&mut output, mode, path, indexed)
+            search(&mut output, mode, path, method)
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--bkt] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--bkt | --fqt CAPACIDAD] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }

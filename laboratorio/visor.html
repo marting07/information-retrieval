@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Explorador de búsqueda por proximidad</title>
+<style>
+:root{
+  --dark:#080f21; --ink:#101d34; --muted:#485970; --blue:#234fc3; --sky:#93b6ff;
+  --border:#dce2eb; --paper:#f5f7fb; --action:#305ee5; --focus:#ee9951;
+  --sans:"Helvetica Neue",Arial,sans-serif; --serif:Georgia,"Times New Roman",serif;
+  --highlight:#edf2ff; --cut:#ffb273; --cache:#c7b3ff; --visited:var(--sky); --pending:#8393b2;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+main{max-width:1260px;margin:auto;padding:0 30px 32px}header,.row,.legend,.playback,.methods,.tags,.stats{display:flex;align-items:center;gap:10px}
+header{
+  justify-content:space-between;gap:20px;margin-bottom:20px;padding:25px 0 27px;
+  background:var(--dark);color:#f7faff;box-shadow:0 0 0 100vmax var(--dark);
+  clip-path:inset(0 -100vmax);
+}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,3.5vw,44px);line-height:1.1;letter-spacing:-.055em;font-weight:500}
+h1 em{font:italic 1.045em var(--serif);letter-spacing:-.048em;color:var(--sky)}
+h2{font-size:19px;letter-spacing:-.037em;font-weight:600}h3{font-size:15px}
+.eyebrow,label,.micro{display:block;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}.eyebrow{display:flex;align-items:center;gap:12px;color:var(--blue);letter-spacing:1.8px;margin-bottom:8px}
+.eyebrow:before{content:"";width:28px;height:2px;background:currentColor;flex:none}
+header .eyebrow{color:#a9c4ff}
+
+.card{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:0 2px 4px #101d3408}
+.toolbar{display:grid;grid-template-columns:1.45fr .83fr 1.2fr .7fr 1fr .6fr;gap:12px;padding:15px 18px}
+select,button,input{font:inherit;color:inherit;cursor:pointer}button,select{border:1px solid #cbd4e3;background:white;border-radius:9px;padding:8px 12px;font-weight:500;min-height:38px}
+button:hover:not(:disabled),select:hover:not(:disabled){background:var(--highlight);border-color:var(--sky)}button:disabled,select:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}select{display:block;width:100%;min-width:0;font-size:14px;margin-top:6px;letter-spacing:0;text-transform:none;text-overflow:ellipsis}
+label{min-width:0}button.primary{color:white;background:var(--action);border-color:var(--action)}button.primary:hover:not(:disabled){background:#234cc3}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;margin:16px 0}.tree{display:flex;flex-direction:column}
+.top{justify-content:space-between;padding:16px 20px;flex-wrap:wrap}.badge{padding:4px 9px;border-radius:6px;background:var(--highlight);color:var(--blue);font-weight:600;font-size:12px}
+.canvas{overflow:auto;display:flex;flex:1;align-items:center;background:
+  radial-gradient(#93b6ff30 .8px,transparent .9px) 0 0/19px 19px,
+  radial-gradient(ellipse at 50% 40%,#1639846e,transparent 72%),var(--dark);
+  border-block:1px solid var(--dark)}
+svg{display:block;width:100%;height:auto}svg text{font:600 15px var(--sans);fill:var(--ink);text-anchor:middle}svg .small{font:600 11px var(--sans);letter-spacing:.6px}
+svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;stroke-width:2.6}svg .edge{fill:#e3e9f5;font:bold 13px ui-monospace,monospace}
+.legend{gap:18px;padding:11px 18px;flex-wrap:wrap;background:var(--dark);border-top:1px solid #ffffff25;color:#e3e9f5;font-size:12px}.legend span:before{content:'';display:inline-block;background:var(--c);width:9px;height:9px;border-radius:50%;margin-right:5px}
+.playback{padding:14px 18px;border-top:1px solid var(--border);gap:7px}.playback input{min-width:45px;flex:1;accent-color:var(--action);margin:0 8px}
+.playback button{padding:7px 10px;font-size:14px}.playback #play{min-width:115px}.counter{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap}
+.side{padding:19px;display:flex;flex-direction:column;gap:16px}.side h2{margin-top:5px;line-height:1.25;font-size:20px}.side p{color:var(--muted);margin:8px 0 12px;font-size:14px}
+#formula{background:var(--highlight);padding:11px;font:600 14px/1.45 ui-monospace,monospace;color:var(--blue);border-radius:8px;overflow-wrap:anywhere}
+.stats{border-block:1px solid var(--border);padding:13px 0;align-items:flex-start;gap:0}.stats div{flex:1;text-align:center;color:var(--muted);font-size:12px}.stats div+div{border-left:1px solid var(--border)}.stats b{display:block;font-size:23px;line-height:1.2;color:var(--ink)}
+.tags{gap:6px;flex-wrap:wrap;margin-top:9px}.tag{border-radius:6px;padding:4px 7px;font-size:13px;font-weight:600;background:var(--highlight);color:var(--blue)}.tag i{font:12px ui-monospace,monospace;margin-left:6px}.quiet{font-size:13px;color:var(--muted)}
+.compare{padding:17px 20px}.methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}.method{padding:12px 14px;text-align:left;min-height:80px}.method[aria-pressed=true]{border-color:var(--action);background:var(--highlight)}.method .row{justify-content:space-between;flex-wrap:wrap;font-size:14px}
+.track{margin:10px 0 6px;height:6px;background:var(--border);border-radius:6px;overflow:hidden}.track div{height:100%;border-radius:6px;background:#8393b2}.method[aria-pressed=true] .track div{background:var(--action)}
+.method .quiet{font-weight:400;font-size:12px}details{margin:17px 2px 0;color:var(--muted);font-size:14px}summary{cursor:pointer;font-weight:600}details p{max-width:92ch;margin:10px 0}
+#home{white-space:nowrap;font-size:14px;color:#f7faff;border-color:#8393b2;background:transparent;font-weight:500}
+#home:hover{background:#26365a}
+.sample{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 18px 14px}.sample code{font-size:13px;color:var(--ink)}
+@media(max-width:980px){main{padding:0 18px 18px}.toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:1.3fr 1fr;align-items:start}.stats{border-top:none}.explanation{grid-row:1/3}}
+@media(max-width:610px){main{padding:0 12px 12px}header .eyebrow{font-size:10px;letter-spacing:1.2px;gap:8px}header .eyebrow:before{width:20px}.toolbar{grid-template-columns:1fr 1fr;padding:13px;gap:10px}.side{display:flex;align-items:stretch}.methods{grid-template-columns:1fr}.playback{flex-wrap:wrap;padding:12px}.playback input{order:5;flex-basis:70%}.counter{margin-left:auto}.legend{gap:9px}.top{padding:12px 14px}.compare{padding:14px}.canvas{min-height:260px}header{flex-wrap:wrap;gap:14px;margin:0 0 14px;padding:18px 0}.method{min-height:74px}.sample{padding-inline:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><span class="eyebrow">Laboratorio de recuperación de información</span><h1>Búsqueda por <em>proximidad</em></h1></div>
+<button id="home">Restablecer ejemplo</button></header>
+<section class="card" aria-label="Parámetros de búsqueda">
+<div class="toolbar">
+<label>Diccionario<select id="example"></select></label>
+<label>Consulta<select id="query"></select></label>
+<label>Método<select id="method"><option value="fqt">FQT · Pivote por nivel</option><option value="bkt">BKT · Pivote por nodo</option><option value="scan">Barrido exhaustivo</option></select></label>
+<label>Hoja<select id="bucket"><option>1</option><option>2</option><option>4</option></select></label>
+<label>Búsqueda<select id="mode"><option value="r">Por radio</option><option value="k">k vecinos</option></select></label>
+<label><span id="limitLabel">Radio</span><select id="limit"></select></label>
+</div>
+<div class="sample"><span class="quiet">Orden de entrada</span><code id="words"></code></div>
+</section>
+<div class="grid">
+<section class="card tree">
+<div class="row top"><h2 id="treeTitle">Recorrido</h2><span id="radius" class="badge"></span></div>
+<div class="canvas"><svg id="tree" role="group" aria-label="Estructura y recorrido de la consulta"></svg></div>
+<div class="legend"><span style="--c:var(--action)">Paso actual</span><span style="--c:var(--cache)">Caché</span><span style="--c:var(--visited)">Visitado</span><span style="--c:var(--cut)">Poda</span><span style="--c:var(--pending)">Pendiente</span></div>
+<div class="playback">
+<button id="first" title="Volver al primer paso" aria-label="Primer paso">↤</button>
+<button id="prev" title="Paso anterior" aria-label="Paso anterior">←</button>
+<button id="play" class="primary">▶ Reproducir</button>
+<button id="next" title="Paso siguiente" aria-label="Paso siguiente">→</button>
+<input type="range" min="0" value="0" id="seek" aria-label="Paso del recorrido">
+<button id="last" title="Ir al resultado final" aria-label="Último paso">↦</button><span id="step" class="counter"></span>
+</div>
+</section>
+<aside class="card side">
+<div class="explanation" aria-live="polite">
+<span id="stage" class="eyebrow"></span>
+<h2 id="reason"></h2><p id="detail"></p><div id="formula"></div>
+</div>
+<div class="stats"><div><b id="evaluations"></b>Distancias</div><div><b id="reuse"></b>Reusos</div><div><b id="pruned"></b>Podas</div></div>
+<div><h3 id="resultTitle"></h3><div class="tags" id="hits"></div></div>
+</aside>
+</div>
+<section class="card compare">
+<h2>Comparación al terminar la consulta</h2>
+<p class="quiet" id="summary"></p>
+<div class="methods" id="compare"></div>
+</section>
+<details><summary>Cómo leer el recorrido y los contadores</summary>
+<p>Los números sobre las aristas indican la distancia de las palabras de esa rama al pivote. Las hojas del FQT guardan las palabras. La capacidad «Hoja» cuenta cadenas distintas. Dos nodos internos del mismo nivel usan la distancia al mismo pivote.</p>
+<p>El motor mide inserciones, borrados y sustituciones con costo uno. Una cota mayor que el radio descarta toda la rama. En k vecinos, el radio se vuelve finito al reunir k candidatos y puede disminuir. Los empates se resuelven por orden de entrada.</p>
+<p>«Reusos» suma las lecturas de una distancia ya calculada, tanto en nodos internos como en hojas. El informe experimental cuenta solo las reutilizaciones entre nodos internos. «Podas» cuenta ramas descartadas. Las barras comparan cálculos de distancia, sin incluir la construcción del índice ni el tiempo de ejecución.</p>
+<p>Los ejemplos contienen recorridos precalculados en Rust. Selecciona una tarjeta para cambiar de método, pulsa un nodo para saltar a su paso o usa las flechas izquierda y derecha.</p>
+</details>
+</main>
+<script id="data" type="application/json">__RECORRIDOS__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), data=JSON.parse($("data").textContent);
+const calc=new Set(["Scan","Bkt","Pivot","Leaf"]), cached=new Set(["CachedPivot","CachedLeaf"]);
+const names={fqt:"FQT",bkt:"BKT",scan:"Barrido"};
+let corpus, key, method, steps, nodes, index=0, timer, layout;
+const label=id=>corpus.palabras[id-1];
+const escapeHTML=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+function options(id, values){
+  $(id).replaceChildren(...values.map((text,i)=>new Option(text,String(i))));
+}
+function stop(){clearInterval(timer);timer=null;$("play").textContent="▶ Reproducir"}
+function jump(i){stop();index=Math.min(steps.length-1,Math.max(0,i));render()}
+function updateExample(){
+  corpus=data[+$("example").value];
+  options("query",corpus.consultas);
+  $("words").textContent=corpus.palabras.map((w,i)=>(i+1)+"·"+w).join("   ");
+  updateLimit();
+}
+function updateLimit(){
+  const knn=$("mode").value==="k";
+  $("limitLabel").textContent=knn?"Vecinos k":"Radio";
+  const vals=knn?corpus.palabras.map((_,i)=>i+1):[0,1,2,3];
+  $("limit").replaceChildren(...vals.map(v=>new Option(v,v)));
+  $("limit").value=knn?"2":"1";
+  update();
+}
+function reset(){
+  $("example").value="0";$("method").value="fqt";$("mode").value="r";$("bucket").value="1";updateExample();
+}
+function series(name){return corpus.metodos[name==="fqt"?name+$("bucket").value:name]}
+function update(){
+  method=$("method").value;
+  $("bucket").disabled=method!=="fqt";
+  key=$("query").value+"-"+$("mode").value+$("limit").value;
+  steps=series(method)[key]; nodes=series(method).node;
+  $("treeTitle").textContent=names[method]+" · Buscar «"+corpus.consultas[+$("query").value]+"»";
+  $("seek").max=steps.length-1;
+  layout=positionNodes();compare();jump(0);
+}
+function counts(events){
+  return [events.filter(e=>calc.has(e[1])).length,events.filter(e=>cached.has(e[1])).length,events.filter(e=>e[1]==="Prune").length];
+}
+function compare(){
+  const hits=steps.at(-1)[5];
+  $("summary").textContent="Los tres métodos coinciden. "+(hits.length? "Resultado final · "+hits.map(([id,d])=>label(id)+" ("+d+")").join(", "):"No hay coincidencias.");
+  $("compare").replaceChildren();
+  for(const name of ["scan","bkt","fqt"]){
+    const [n,reuse,prune]=counts(series(name)[key]);
+    const button=document.createElement("button");
+    button.className="method";button.setAttribute("aria-pressed",String(name===method));
+    button.innerHTML='<span class="row"><b>'+names[name]+(name==="fqt"?" · Hoja "+$("bucket").value:"")+'</b><span>'+n+' de '+corpus.palabras.length+'</span></span><div class="track"><div style="width:'+100*n/corpus.palabras.length+'%"></div></div><span class="quiet">Distancias '+n+' · Reusos '+reuse+' · Podas '+prune+'</span>';
+    button.onclick=()=>{$("method").value=name;update()};$("compare").append(button);
+  }
+}
+function positionNodes(){
+  let leaves=0, depth=0;
+  const loc=[];
+  function visit(i,y,parent=-1,edge=0){
+    const children=nodes[i][2];depth=Math.max(y,depth);
+    const xs=children.map(([e,c])=>visit(c,y+1,i,e));
+    const x=xs.length?(xs[0]+xs.at(-1))/2:leaves++;
+    loc[i]={x,y,parent,edge};
+    return x;
+  }
+  if(method==="scan"){
+    nodes.forEach((_,i)=>{loc[i]={x:i%4,y:Math.floor(i/4),parent:-1}});
+    leaves=Math.min(4,nodes.length);depth=loc.at(-1).y;
+  }else visit(0,0);
+  const width=Math.max(565,leaves*118+76), height=Math.max(290,depth*110+100);
+  loc.forEach(p=>{p.x=66+(p.x+0.5)*(width-66)/leaves;p.y=height/2+(p.y-depth/2)*110});
+  return {loc,width,height};
+}
+function draw(events){
+  const {loc,width,height}=layout;
+  const svg=$("tree");
+  svg.setAttribute("viewBox","0 0 "+width+" "+height);
+  svg.style.minWidth=width*.82+"px";
+  const current=events.at(-1)[0], seen=new Map(events.map(e=>[e[0],e[1]]));
+  const cut=i=>i>=0 && (seen.get(i)==="Prune"||cut(loc[i].parent));
+  let lines="",edges="",boxes="";
+  const levels=new Set();
+  for(const [i,[pivot,records]] of nodes.entries()){
+    const {x,y,parent,edge}=loc[i];
+    const isCut=cut(i),active=i===current, visited=seen.has(i),reuse=cached.has(seen.get(i));
+    if(!levels.has(y)){
+      const level=levels.size;levels.add(y);
+      if(method!=="scan")lines+='<text x="32" y="'+(y+4)+'" class="small" style="fill:#a4b7db">NIV. '+level+'</text>';
+    }
+    if(parent>=0){
+      const a=loc[parent],top=a.y+27,bottom=y-27,mid=(top+bottom)/2, cx=(a.x+x)/2;
+      const color=isCut?"var(--cut)":visited?"var(--visited)":"#54698f";
+      lines+='<path d="M '+a.x+' '+top+' C '+a.x+' '+mid+' '+x+' '+mid+' '+x+' '+bottom+'" fill="none" stroke="'+color+'" stroke-width="2" '+(isCut?'stroke-dasharray="5 4"':'')+'/>';
+      edges+='<circle cx="'+cx+'" cy="'+mid+'" r="12" fill="var(--dark)" stroke="'+color+'"/><text x="'+cx+'" y="'+(mid+4)+'" class="edge">'+edge+'</text>';
+    }
+    const fill=isCut?"#39221f":reuse?"#2b234d":active?"var(--action)":visited?"#192e55":"var(--ink)";
+    const stroke=isCut?"var(--cut)":reuse?"var(--cache)":active?"#6896ff":visited?"var(--visited)":"#617394";
+    const ink=isCut?"var(--cut)":reuse?"var(--cache)":active?"#fff":visited?"#c8dbff":"#d2dbec";
+    const title=method==="scan"?"LÍNEA "+(i+1):pivot?"PIVOTE":"HOJA";
+    const words=pivot?[label(pivot)]:records.map(label);
+    const text=words.join(" · ");
+    const rows=words.length>2?[words.slice(0,2).join(" · "),words.slice(2).join(" · ")]:[text];
+    const size=Math.min(rows.length===2?13:16,155/Math.max(1,...rows.map(row=>row.length)));
+    const target=steps.findIndex(s=>s[0]===i);
+    boxes+='<g '+(target>=0?'data-step="'+target+'" tabindex="0" role="button"':'')+' aria-label="'+title+' '+escapeHTML(text)+'"><title>'+escapeHTML(title+" · "+text)+'</title>';
+    if(active)boxes+='<rect x="'+(x-56)+'" y="'+(y-31)+'" width="112" height="62" rx="14" fill="none" stroke="'+stroke+'" opacity=".28" stroke-width="4"/>';
+    boxes+='<rect x="'+(x-52)+'" y="'+(y-26)+'" width="104" height="52" rx="10" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active?2:1.4)+'"/>';
+    boxes+='<text x="'+x+'" y="'+(y-(rows.length===2?12:7))+'" class="small" style="fill:'+ink+'">'+(isCut?"DESCARTE":reuse?"CACHÉ":title)+'</text>';
+    rows.forEach((row,j)=>{
+      const baseline=y+(rows.length===2?4+j*15:14);
+      boxes+='<text x="'+x+'" y="'+baseline+'" style="font-size:'+size+'px;fill:'+ink+'">'+escapeHTML(row)+'</text>';
+    });
+    boxes+='</g>';
+  }
+  svg.innerHTML=lines+edges+boxes;
+  // En pantallas estrechas, desplazar solo el diagrama para mostrar el paso activo.
+  const canvas=svg.parentElement, scale=svg.clientWidth/width;
+  const center=loc[current].x*scale, margin=60*scale;
+  if(center-margin<canvas.scrollLeft || center+margin>canvas.scrollLeft+canvas.clientWidth){
+    canvas.scrollLeft=center-canvas.clientWidth/2;
+  }
+  svg.querySelectorAll("[data-step]").forEach(g=>{
+    g.onclick=()=>jump(+g.dataset.step);
+    g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();g.onclick()}};
+  });
+}
+function render(){
+  const events=steps.slice(0,index+1);
+  const [node,kind,id,d,r,hits]=steps[index], word=label(id), q=corpus.consultas[+$("query").value];
+  const last=index===steps.length-1, [n,reuse,pruned]=counts(events);
+  const radius=r===null?"∞":r;
+  $("seek").value=index;$("first").disabled=$("prev").disabled=index===0;
+  $("next").disabled=$("last").disabled=last;
+  $("step").textContent=(index+1)+" / "+steps.length;
+  $("radius").textContent=($("mode").value==="k"?"k = "+$("limit").value+" · Radio actual ":"Radio ")+radius;
+  $("evaluations").textContent=n;$("reuse").textContent=reuse;$("pruned").textContent=pruned;
+  $("stage").textContent="Paso "+(index+1)+" de "+steps.length+(last?" · Fin":"");
+  let reason,detail,formula="d("+q+", "+word+") = "+d;
+  const retained=hits.some(h=>h[0]===id);
+  const verdict=retained?"«"+word+"» queda entre los resultados.":"«"+word+"» queda fuera de la selección.";
+  const range=" Se conservan aristas "+(r===null?"de cualquier distancia.":"de "+Math.max(0,d-r)+" a "+(d+r)+", inclusive.");
+  switch(kind){
+    case "Pivot":reason="Evaluar el pivote «"+word+"»"; detail="Guardamos esta distancia para los demás nodos del nivel."+range;break;
+    case "CachedPivot":reason="Compartir el pivote «"+word+"»"; detail="Otra rama ya calculó esta distancia. La reutilizamos sin repetir Levenshtein."+range;break;
+    case "CachedLeaf":reason="Recuperar «"+word+"» de la caché";detail="La palabra de esta hoja fue pivote. "+verdict;break;
+    case "Leaf":reason="Comprobar la hoja";detail="Calculamos la distancia exacta a «"+word+"». "+verdict;break;
+    case "Scan":reason="Comparar la línea "+id;detail="El barrido evalúa cada palabra en orden de entrada. "+verdict;break;
+    case "Bkt":reason="Visitar «"+word+"»";detail=verdict+(nodes[node][2].length?range:" Este nodo ya no tiene hijos.");break;
+    case "Prune":{
+      const {parent,edge}=layout.loc[node],p=events.find(e=>e[0]===parent);
+      reason="Descartar una rama";
+      detail="La cota mínima supera el radio actual. Ninguna palabra del subárbol puede mejorar el resultado.";
+      formula=(p && Math.abs(p[3]-edge)===d?"|"+p[3]+" − "+edge+"| = ":"Cota ")+d+" > "+r;
+      break;
+    }
+  }
+  if($("mode").value==="k" && r!==null && events.length>1 && events.at(-2)[4]!==r)detail+=" El radio cambia a "+r+".";
+  $("reason").textContent=reason;$("detail").textContent=detail;$("formula").textContent=formula;
+  $("resultTitle").textContent=(last?"Resultado final":"Vecinos hasta ahora")+" · "+hits.length;
+  $("hits").replaceChildren();
+  hits.forEach(([id,d])=>{const tag=document.createElement("span");tag.className="tag";tag.textContent=label(id);const v=document.createElement("i");v.textContent="d="+d;tag.append(v);$("hits").append(tag)});
+  if(!hits.length)$("hits").innerHTML='<span class="quiet">'+(last?"Sin coincidencias":"Aún no hay candidatos.")+'</span>';
+  draw(events);
+}
+$("home").onclick=reset;$("example").onchange=updateExample;$("mode").onchange=updateLimit;
+for(const id of ["method","query","bucket","limit"])$(id).onchange=update;
+$("seek").oninput=e=>jump(+e.target.value);$("first").onclick=()=>jump(0);$("last").onclick=()=>jump(steps.length-1);
+$("prev").onclick=()=>jump(index-1);$("next").onclick=()=>jump(index+1);
+$("play").onclick=()=>{
+  if(timer){stop();return}
+  if(index===steps.length-1){index=0;render()}
+  $("play").textContent="Ⅱ Pausar";
+  timer=setInterval(()=>{if(index<steps.length-1){index++;render()}if(index===steps.length-1)stop()},1800);
+};
+document.addEventListener("keydown",e=>{
+  if(["SELECT","INPUT"].includes(e.target.tagName))return;
+  if(e.key==="ArrowRight")jump(index+1);
+  if(e.key==="ArrowLeft")jump(index-1);
+});
+options("example",data.map(d=>d.nombre));reset();
+</script>
+</body>
+</html>

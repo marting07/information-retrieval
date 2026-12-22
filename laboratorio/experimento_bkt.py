@@ -54,17 +54,22 @@ def comparar(motor, ruta, n, consultas):
                     latencia(ref), latencia(datos))
 
 
-def medir(motor, ruta):
+def muestras(ruta):
     rng = random.Random(SEMILLA)
     palabras = ["".join(rng.choices("abcdefghijklmnñopqrstuvwxyz", k=8))
                 for _ in range(max(TAMANOS))]
     prefijo = [p[:-1] + "0" for p in palabras[:24]]
     for n in TAMANOS:
         ruta.write_text("\n".join(palabras[:n]) + "\n", encoding="utf-8")
-        yield from comparar(motor, ruta, n, prefijo)
+        yield n, prefijo
     # Control para el posible sesgo de consultar los primeros pivotes.
     muestra = random.Random(SEMILLA + 1).sample(palabras[24:], 24)
-    yield from comparar(motor, ruta, max(TAMANOS), [p[:-1] + "0" for p in muestra])
+    yield max(TAMANOS), [p[:-1] + "0" for p in muestra]
+
+
+def medir(motor, ruta):
+    for n, consultas in muestras(ruta):
+        yield from comparar(motor, ruta, n, consultas)
 
 
 def grafica(series):
