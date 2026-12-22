@@ -1,0 +1,128 @@
+//! Referencia exacta para consultas sobre palabras. Los identificadores comienzan en 1.
+#![forbid(unsafe_code)]
+
+/// Distancia de edición con costo unitario sobre valores escalares Unicode.
+pub fn levenshtein(a: &str, b: &str) -> usize {
+    distance(
+        &a.chars().collect::<Vec<_>>(),
+        &b.chars().collect::<Vec<_>>(),
+        &mut Vec::new(),
+    )
+}
+
+fn distance(a: &[char], b: &[char], row: &mut Vec<usize>) -> usize {
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    row.clear();
+    row.extend(0..=short.len());
+    for (i, x) in long.iter().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, y) in short.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = (above + 1)
+                .min(row[j] + 1)
+                .min(diagonal + usize::from(x != y));
+            diagonal = above;
+        }
+    }
+    row[short.len()]
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Search {
+    Radius(usize),
+    Nearest(std::num::NonZeroUsize),
+}
+
+/// El orden de los campos fija el desempate por línea original.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Hit {
+    pub distance: usize,
+    pub id: usize,
+}
+
+#[derive(Debug)]
+pub struct Results {
+    pub hits: Vec<Hit>,
+    pub evaluations: usize,
+}
+
+pub struct Dictionary {
+    words: Vec<Vec<char>>,
+}
+
+impl Dictionary {
+    /// Cada línea es un registro independiente, incluso si está vacío o repetido.
+    pub fn from_text(text: &str) -> Self {
+        Self {
+            words: text.lines().map(|s| s.chars().collect()).collect(),
+        }
+    }
+
+    pub fn word(&self, id: usize) -> Option<String> {
+        self.words
+            .get(id.checked_sub(1)?)
+            .map(|w| w.iter().collect())
+    }
+
+    pub fn search(&self, query: &str, mode: Search) -> Results {
+        let query: Vec<_> = query.chars().collect();
+        let mut row = Vec::new();
+        let mut hits = Vec::new();
+        let mut evaluations = 0;
+        for (index, word) in self.words.iter().enumerate() {
+            let d = distance(&query, word, &mut row);
+            evaluations += 1;
+            let hit = Hit {
+                distance: d,
+                id: index + 1,
+            };
+            match mode {
+                Search::Radius(radius) if d > radius => continue,
+                Search::Nearest(k) if hits.len() == k.get() => {
+                    // La raíz es el peor de los k candidatos retenidos.
+                    if hit < hits[0] {
+                        hits[0] = hit;
+                        sift_down(&mut hits);
+                    }
+                }
+                _ => {
+                    hits.push(hit);
+                    let mut child = hits.len() - 1;
+                    while child > 0 {
+                        let parent = (child - 1) / 2;
+                        if hits[parent] >= hits[child] {
+                            break;
+                        }
+                        hits.swap(parent, child);
+                        child = parent;
+                    }
+                }
+            }
+        }
+        // Extraer máximos al final del arreglo da orden ascendente.
+        for end in (1..hits.len()).rev() {
+            hits.swap(0, end);
+            sift_down(&mut hits[..end]);
+        }
+        Results { hits, evaluations }
+    }
+}
+
+fn sift_down(heap: &mut [Hit]) {
+    let mut root = 0;
+    while root < heap.len() / 2 {
+        let left = root * 2 + 1;
+        let right = left + 1;
+        let larger = if right < heap.len() && heap[right] > heap[left] {
+            right
+        } else {
+            left
+        };
+        if heap[root] >= heap[larger] {
+            break;
+        }
+        heap.swap(root, larger);
+        root = larger;
+    }
+}
