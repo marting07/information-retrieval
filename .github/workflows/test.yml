@@ -1,0 +1,62 @@
+name: Pruebas del laboratorio
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verificar el motor sin paquetes externos
+        run: |
+          rustup component add rustfmt clippy
+          rustc -V
+          cargo fmt --check
+          cargo metadata --offline --locked --format-version=1 |
+            jq -e '(.packages | length == 1) and (.packages[0].dependencies | length == 0)'
+          cargo clippy --offline --locked --all-targets -- -D warnings
+          cargo test --offline --locked -- --list | grep ': test$'
+          cargo test --offline --locked
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Probar el lector sin compilar Rust
+        run: |
+          python -B -c "import unittest; assert unittest.defaultTestLoader.discover('tests', 'test_csv.py').countTestCases()"
+          python -B -m unittest discover -s tests -p test_csv.py -v
+  unittest:
+    needs: [rust, python]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Exigir ambas suites independientes
+        run: test "${{ needs.rust.result }}" = success && test "${{ needs.python.result }}" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Comprobar el intercambio entre Rust y Python
+        run: |
+          cargo build --offline --locked
+          python -B -c "import unittest; assert unittest.defaultTestLoader.discover('tests', 'test_integration.py').countTestCases()"
+          python -B -m unittest discover -s tests -p test_integration.py -v
