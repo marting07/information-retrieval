@@ -1,8 +1,10 @@
-//! Búsqueda exhaustiva y búsqueda exacta con un árbol BK. Los identificadores comienzan en 1.
+//! Búsqueda exacta por recorrido exhaustivo, BKT y FQT. Los identificadores comienzan en 1.
 #![forbid(unsafe_code)]
 
 mod bkt;
+mod fqt;
 pub use bkt::{BkResults, BkTree};
+pub use fqt::{FqResults, FqTree};
 
 /// Distancia de edición con costo unitario sobre valores escalares Unicode.
 pub fn levenshtein(a: &str, b: &str) -> usize {
@@ -159,4 +161,31 @@ fn sift_down(heap: &mut [Hit]) {
         heap.swap(root, larger);
         root = larger;
     }
+}
+
+// Cada arista se etiqueta con la distancia de todos sus descendientes al pivote.
+// Se apila al final el hijo con la cota menor para explorarlo primero.
+fn queue_children(
+    pending: &mut Vec<(usize, usize)>,
+    children: &[(usize, usize)],
+    lower: usize,
+    d: usize,
+    radius: usize,
+) -> usize {
+    let start = pending.len();
+    let mut best = start;
+    for &(edge, child) in children {
+        let bound = lower.max(d.abs_diff(edge));
+        if bound <= radius {
+            pending.push((child, bound));
+            if bound < pending[best].1 {
+                best = pending.len() - 1;
+            }
+        }
+    }
+    if pending.len() > start {
+        let last = pending.len() - 1;
+        pending.swap(best, last);
+    }
+    children.len() - (pending.len() - start)
 }

@@ -1,0 +1,225 @@
+//! Árbol de consultas fijas. Cada nivel comparte un único pivote.
+//! Los objetos, incluidos los pivotes, se recuperan solo desde las hojas.
+use super::{Candidates, Dictionary, Hit, Results, Search, distance, queue_children};
+use std::collections::HashMap;
+use std::mem::size_of;
+use std::num::NonZeroUsize;
+
+struct Group {
+    first: usize,
+    duplicates: Vec<usize>,
+    pivot_level: Option<usize>,
+}
+
+enum Node {
+    Leaf(Vec<usize>),
+    Split {
+        level: usize,
+        children: Vec<(usize, usize)>,
+    },
+}
+
+pub struct FqTree<'a> {
+    dictionary: &'a Dictionary,
+    groups: Vec<Group>,
+    nodes: Vec<Node>,
+    pivots: Vec<usize>,
+    build_evaluations: usize,
+}
+
+#[derive(Debug)]
+pub struct FqResults {
+    pub results: Results,
+    pub pruned_branches: usize,
+    pub pivot_evaluations: usize,
+    /// Nodos internos que usaron una distancia ya calculada en el mismo nivel.
+    pub pivot_reuses: usize,
+    pub leaf_evaluations: usize,
+    /// Grupos que también eran pivotes y no necesitaron otra evaluación.
+    pub leaf_reuses: usize,
+}
+
+impl<'a> FqTree<'a> {
+    /// La capacidad cuenta cadenas distintas. El orden de los grupos sigue al archivo.
+    pub fn new(dictionary: &'a Dictionary, capacity: NonZeroUsize) -> Self {
+        let mut groups: Vec<Group> = Vec::new();
+        let mut seen: HashMap<&[char], usize> = HashMap::new();
+        for (index, word) in dictionary.words.iter().enumerate() {
+            if let Some(&group) = seen.get(word.as_slice()) {
+                groups[group].duplicates.push(index);
+            } else {
+                seen.insert(word, groups.len());
+                groups.push(Group {
+                    first: index,
+                    duplicates: Vec::new(),
+                    pivot_level: None,
+                });
+            }
+        }
+        drop(seen);
+        let mut tree = Self {
+            dictionary,
+            groups,
+            nodes: Vec::new(),
+            pivots: Vec::new(),
+            build_evaluations: 0,
+        };
+        if !tree.groups.is_empty() {
+            tree.build(capacity.get());
+        }
+        tree
+    }
+
+    fn build(&mut self, capacity: usize) {
+        // Los grupos se mantienen en las hojas mientras esperan su partición.
+        self.nodes
+            .push(Node::Leaf((0..self.groups.len()).collect()));
+        let mut active = vec![0];
+        let mut row = Vec::new();
+        while !active.is_empty() {
+            // Elegir el primer grupo de la hoja más grande garantiza progreso:
+            // al menos ese grupo quedará aislado en una arista de distancia cero.
+            let mut largest = capacity;
+            let mut pivot = None;
+            for &index in &active {
+                if let Node::Leaf(ids) = &self.nodes[index] {
+                    if ids.len() > largest {
+                        largest = ids.len();
+                        pivot = Some(ids[0]);
+                    }
+                }
+            }
+            let Some(pivot) = pivot else { break };
+            let level = self.pivots.len();
+            self.pivots.push(pivot);
+            self.groups[pivot].pivot_level = Some(level);
+            let words = &self.dictionary.words;
+            let p = &words[self.groups[pivot].first];
+            let mut next = Vec::new();
+            for index in active {
+                let Node::Leaf(ids) = &mut self.nodes[index] else {
+                    unreachable!()
+                };
+                let mut bins: Vec<(usize, Vec<usize>)> = Vec::new();
+                for id in std::mem::take(ids) {
+                    let edge = distance(p, &words[self.groups[id].first], &mut row);
+                    self.build_evaluations += 1;
+                    if let Some((_, bin)) = bins.iter_mut().find(|(e, _)| *e == edge) {
+                        bin.push(id);
+                    } else {
+                        bins.push((edge, vec![id]));
+                    }
+                }
+                let mut children = Vec::with_capacity(bins.len());
+                for (edge, ids) in bins {
+                    let child = self.nodes.len();
+                    if ids.len() > capacity {
+                        next.push(child);
+                    }
+                    children.push((edge, child));
+                    self.nodes.push(Node::Leaf(ids));
+                }
+                self.nodes[index] = Node::Split { level, children };
+            }
+            active = next;
+        }
+    }
+
+    /// La caché vive solo durante esta consulta. Se llena al llegar por primera
+    /// vez a cada nivel, incluso cuando el recorrido visita varias ramas.
+    pub fn search(&self, query: &str, mode: Search) -> FqResults {
+        let query: Vec<_> = query.chars().collect();
+        let mut candidates = Candidates::new(mode);
+        let mut cache = Vec::new();
+        let mut row = Vec::new();
+        let mut pending = Vec::new();
+        let (mut pruned_branches, mut pivot_reuses) = (0, 0);
+        let (mut leaf_evaluations, mut leaf_reuses) = (0, 0);
+        if !self.nodes.is_empty() {
+            pending.push((0, 0));
+        }
+        while let Some((index, lower)) = pending.pop() {
+            if lower > candidates.radius() {
+                pruned_branches += 1;
+                continue;
+            }
+            match &self.nodes[index] {
+                Node::Split { level, children } => {
+                    let d = if let Some(&d) = cache.get(*level) {
+                        pivot_reuses += 1;
+                        d
+                    } else {
+                        debug_assert_eq!(*level, cache.len());
+                        let pivot = &self.groups[self.pivots[*level]];
+                        let d = distance(&query, &self.dictionary.words[pivot.first], &mut row);
+                        cache.push(d);
+                        d
+                    };
+                    pruned_branches +=
+                        queue_children(&mut pending, children, lower, d, candidates.radius());
+                }
+                Node::Leaf(ids) => {
+                    for &id in ids {
+                        let group = &self.groups[id];
+                        let d = if let Some(level) = group.pivot_level {
+                            // Para llegar a esta hoja ya se atravesó el nivel del pivote.
+                            leaf_reuses += 1;
+                            cache[level]
+                        } else {
+                            leaf_evaluations += 1;
+                            distance(&query, &self.dictionary.words[group.first], &mut row)
+                        };
+                        if d <= candidates.radius() {
+                            for &record in std::iter::once(&group.first).chain(&group.duplicates) {
+                                candidates.offer(Hit {
+                                    distance: d,
+                                    id: record + 1,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        FqResults {
+            results: candidates.finish(cache.len() + leaf_evaluations),
+            pruned_branches,
+            pivot_evaluations: cache.len(),
+            pivot_reuses,
+            leaf_evaluations,
+            leaf_reuses,
+        }
+    }
+
+    pub fn level_count(&self) -> usize {
+        self.pivots.len()
+    }
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+    pub fn build_evaluations(&self) -> usize {
+        self.build_evaluations
+    }
+
+    /// Capacidad de los vectores persistentes, sin diccionario, pila ni caché.
+    pub fn allocated_bytes(&self) -> usize {
+        self.nodes.capacity() * size_of::<Node>()
+            + self.pivots.capacity() * size_of::<usize>()
+            + self.groups.capacity() * size_of::<Group>()
+            + self
+                .groups
+                .iter()
+                .map(|g| g.duplicates.capacity() * size_of::<usize>())
+                .sum::<usize>()
+            + self
+                .nodes
+                .iter()
+                .map(|node| match node {
+                    Node::Leaf(ids) => ids.capacity() * size_of::<usize>(),
+                    Node::Split { children, .. } => {
+                        children.capacity() * size_of::<(usize, usize)>()
+                    }
+                })
+                .sum::<usize>()
+    }
+}

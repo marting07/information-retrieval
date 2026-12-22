@@ -112,3 +112,48 @@ class ArbolBK(unittest.TestCase):
                     self.assertEqual(esperado.vecinos, respuesta.vecinos)
                     self.assertEqual(respuesta.bkt.nodos, 3 if texto else 0)
                 self.assertFalse(lote[-1].vecinos)
+
+
+class ArbolConsultasFijas(unittest.TestCase):
+    def test_cache_por_consulta(self):
+        from laboratorio.buscar import buscar
+
+        ruta = MOTOR.parents[2] / "ejemplos/fqt.txt"
+        qs = ["ab", "cc", "sin resultados", "ab"]
+        for modo, valor in [("radio", 1), ("knn", 2)]:
+            lote = buscar(MOTOR, ruta, modo, valor, qs, fqt=1)
+            referencia = buscar(MOTOR, ruta, modo, valor, qs)
+            for r, esperado in zip(lote, referencia, strict=True):
+                self.assertEqual(r.vecinos, esperado.vecinos)
+                self.assertIsNone(r.bkt)
+                self.assertEqual(r.fqt.distancias_construccion, 9)
+                self.assertEqual(r.fqt.niveles, 2)
+                self.assertEqual(r.fqt.nodos, 8)
+                self.assertEqual(r.fqt.construccion_ns, lote[0].fqt.construccion_ns)
+            self.assertEqual(lote[0].fqt, lote[-1].fqt)
+            self.assertEqual(lote[0].fqt.usos_cache_nivel, 1)
+
+    def test_filas_especiales_y_diccionario_vacio(self):
+        from laboratorio.buscar import buscar
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as d:
+            ruta = Path(d) / "prueba.txt"
+            qs = ["ñ", "", 'a,"b"', "ausente"]
+            for texto in ["", '\nñ\nñ\na,"b"\n']:
+                ruta.write_text(texto, encoding="utf-8")
+                lote = buscar(MOTOR, ruta, "radio", 0, qs, fqt=1)
+                for q, r in zip(qs, lote, strict=True):
+                    esperado, = buscar(MOTOR, ruta, "radio", 0, [q])
+                    self.assertEqual(r.vecinos, esperado.vecinos)
+                self.assertFalse(lote[-1].vecinos)
+
+    def test_rechaza_capacidad_invalida_e_indices_simultaneos(self):
+        from laboratorio.buscar import buscar
+
+        ruta = MOTOR.parents[2] / "ejemplos/fqt.txt"
+        for flags in [("--fqt", "0"), ("--fqt", "-1"), ("--bkt", "--fqt", "1")]:
+            p = subprocess.run([MOTOR, *flags, "knn", "2", ruta], input=b"ab\n", capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        with self.assertRaises(ValueError):
+            buscar(MOTOR, ruta, "knn", 2, ["ab"], bkt=True, fqt=1)
