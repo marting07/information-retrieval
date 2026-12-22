@@ -30,3 +30,49 @@ class Integracion(unittest.TestCase):
             with self.subTest(consulta=consulta):
                 filas = ejecutar(MOTOR, [consulta])
                 self.assertEqual([r.query_id for r in filas], [consulta, consulta])
+
+
+class Busqueda(unittest.TestCase):
+    def setUp(self):
+        from tempfile import TemporaryDirectory
+        from laboratorio.buscar import buscar
+
+        temporal = TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.path = Path(temporal.name) / "palabras.txt"
+        self.path.write_text("casa\ncasas\ncosa\nperro\n", encoding="utf-8")
+        self.buscar = lambda modo, n, qs: buscar(MOTOR, self.path, modo, n, qs)
+
+    def test_radio_y_vecinos_con_empate(self):
+        from laboratorio.buscar import Vecino
+
+        esperados = (Vecino(1, "casa", 0), Vecino(2, "casas", 1), Vecino(3, "cosa", 1))
+        resultados = self.buscar("radio", 1, ["casa", "", "casa"])
+        self.assertEqual([r.vecinos for r in resultados], [esperados, (), esperados])
+        self.assertTrue(all(r.evaluaciones == 4 for r in resultados))
+        self.assertEqual(self.buscar("knn", 2, ["casa"])[0].vecinos, esperados[:2])
+        self.assertEqual(len(self.buscar("knn", 99, ["casa"])[0].vecinos), 4)
+        self.assertEqual(self.buscar("radio", 0, []), [])
+
+    def test_unicode_duplicados_y_csv(self):
+        palabras = ["", "niño", "niño", 'a,"b"', " casa ", "🦀", "Á", "A\u0301"]
+        self.path.write_bytes(("\r\n".join(palabras) + "\r\n").encode())
+        lote = self.buscar("radio", 0, palabras)
+        self.assertEqual([r.vecinos[0].palabra for r in lote], palabras)
+        self.assertEqual([v.id for v in lote[1].vecinos], [2, 3])
+        for q, r in zip(palabras, lote, strict=True):
+            self.assertEqual(self.buscar("radio", 0, [q])[0].vecinos, r.vecinos)
+
+    def test_diccionario_vacio(self):
+        self.path.write_bytes(b"")
+        for modo, n in [("radio", 0), ("knn", 1)]:
+            respuesta, = self.buscar(modo, n, ["x"])
+            self.assertEqual((respuesta.vecinos, respuesta.evaluaciones), ((), 0))
+
+    def test_argumentos_y_utf8_invalidos(self):
+        for modo, n in [("radio", "-1"), ("knn", "0"), ("knn", "dos")]:
+            p = subprocess.run([MOTOR, modo, n, self.path], input=b"x\n", capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        self.path.write_bytes(b"\xff")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.buscar("radio", 1, ["x"])

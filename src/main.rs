@@ -1,9 +1,11 @@
-//! Contrato de transporte de la fase 0. No ejecuta búsquedas.
+//! Búsqueda exhaustiva por líneas UTF-8 y demostración del transporte.
 #![forbid(unsafe_code)]
 
+use proximidad::{Dictionary, Search};
 use std::env;
-use std::io::{self, Write};
+use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
+use std::time::Instant;
 
 const HEADER: &str = "query_id,rank,item_id,distance,elapsed_ns,evaluations";
 
@@ -27,16 +29,72 @@ fn demo(mut output: impl Write, queries: &[String]) -> io::Result<()> {
     Ok(())
 }
 
+fn search(mut output: impl Write, mode: Search, path: &str) -> io::Result<()> {
+    let start = Instant::now();
+    let dictionary = Dictionary::from_text(&std::fs::read_to_string(path)?);
+    let load_ns = start.elapsed().as_nanos();
+    writeln!(
+        output,
+        "query_id,rank,item_id,word,distance,elapsed_ns,evaluations,load_ns"
+    )?;
+    for (i, line) in io::stdin().lock().lines().enumerate() {
+        let query = line?;
+        let id = i + 1;
+        let start = Instant::now();
+        let results = dictionary.search(&query, mode);
+        let elapsed = start.elapsed().as_nanos();
+        let count = results.evaluations;
+        if results.hits.is_empty() {
+            writeln!(output, "{id},0,,,,{elapsed},{count},{load_ns}")?;
+        }
+        for (rank, hit) in results.hits.iter().enumerate() {
+            let word = dictionary.word(hit.id).expect("línea del diccionario");
+            writeln!(
+                output,
+                "{id},{},{},{},{},{elapsed},{count},{load_ns}",
+                rank + 1,
+                hit.id,
+                csv_field(&word),
+                hit.distance
+            )?;
+        }
+        output.flush()?;
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
-    if args.len() < 2 || args[0] != "demo" || args[1..].iter().any(|s| s.trim().is_empty()) {
-        eprintln!("Uso: proximidad demo ID [ID ...]");
-        return ExitCode::from(2);
-    }
-    match demo(io::stdout().lock(), &args[1..]) {
+    let mut output = io::BufWriter::new(io::stdout().lock());
+    let result = match args.as_slice() {
+        [cmd, ids @ ..]
+            if cmd == "demo" && !ids.is_empty() && ids.iter().all(|s| !s.trim().is_empty()) =>
+        {
+            demo(&mut output, ids)
+        }
+        [cmd, value, path] if cmd == "radio" || cmd == "knn" => {
+            let mode = if cmd == "radio" {
+                value.parse().ok().map(Search::Radius)
+            } else {
+                value.parse().ok().map(Search::Nearest)
+            };
+            let Some(mode) = mode else {
+                eprintln!("Se requiere un radio entero ≥ 0 o un k entero ≥ 1.");
+                return ExitCode::from(2);
+            };
+            search(&mut output, mode, path)
+        }
+        _ => {
+            eprintln!(
+                "Uso: proximidad (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
+            );
+            return ExitCode::from(2);
+        }
+    };
+    match result.and_then(|_| output.flush()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("Error de escritura: {error}");
+            eprintln!("Error de entrada o salida: {error}");
             ExitCode::FAILURE
         }
     }

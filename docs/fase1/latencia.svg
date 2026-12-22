@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 418">
+<title>Latencia mediana de búsqueda exhaustiva en milisegundos</title>
+<rect width="820" height="418" fill="#fff"/>
+<g font-family="sans-serif" font-size="15" fill="#152e47">
+<text x="24" y="32" font-size="21" font-weight="bold">Latencia mediana por consulta · ms</text>
+<text x="24" y="60">Palabras de 8 caracteres · 120 observaciones por serie</text>
+<text x="24" y="108" font-weight="bold">256</text>
+<text x="160" y="94" text-anchor="end" fill="#006c65">Radio 1</text>
+<rect x="177" y="81" width="7.72" height="16" fill="#006c65"/>
+<text x="194.72" y="94">0.0163</text>
+<text x="160" y="122" text-anchor="end" fill="#394eaa">5-NN</text>
+<rect x="177" y="109" width="8.15" height="16" fill="#394eaa"/>
+<text x="195.15" y="122">0.0172</text>
+<text x="24" y="188" font-weight="bold">1024</text>
+<text x="160" y="174" text-anchor="end" fill="#006c65">Radio 1</text>
+<rect x="177" y="161" width="30.72" height="16" fill="#006c65"/>
+<text x="217.72" y="174">0.0648</text>
+<text x="160" y="202" text-anchor="end" fill="#394eaa">5-NN</text>
+<rect x="177" y="189" width="31.45" height="16" fill="#394eaa"/>
+<text x="218.45" y="202">0.0664</text>
+<text x="24" y="268" font-weight="bold">4096</text>
+<text x="160" y="254" text-anchor="end" fill="#006c65">Radio 1</text>
+<rect x="177" y="241" width="123.00" height="16" fill="#006c65"/>
+<text x="310.00" y="254">0.2596</text>
+<text x="160" y="282" text-anchor="end" fill="#394eaa">5-NN</text>
+<rect x="177" y="269" width="126.40" height="16" fill="#394eaa"/>
+<text x="313.40" y="282">0.2668</text>
+<text x="24" y="348" font-weight="bold">16384</text>
+<text x="160" y="334" text-anchor="end" fill="#006c65">Radio 1</text>
+<rect x="177" y="321" width="502.34" height="16" fill="#006c65"/>
+<text x="689.34" y="334">1.0602</text>
+<text x="160" y="362" text-anchor="end" fill="#394eaa">5-NN</text>
+<rect x="177" y="349" width="505.00" height="16" fill="#394eaa"/>
+<text x="692.00" y="362">1.0659</text>
+</g></svg>
