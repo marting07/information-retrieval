@@ -1,0 +1,30 @@
+# Herramientas locales
+/target/
+**/target/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+*.pem
+*.key
+# Datos, resultados de consultas e índices locales
+data/
+corpora/
+datasets/
+queries/
+indexes/
+results/
+private/
+*.log
+*.csv
+*.jsonl
+*.sqlite*
+*.idx
+*.parquet
+*.npy
+*.npz
