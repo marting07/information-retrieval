@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 910 410">
+<title>Poda y latencia por modo sobre el diccionario mayor</title>
+<rect width="910" height="410" fill="white"/>
+<g fill="#142f48" font-family="sans-serif" font-size="15">
+<text x="24" y="36" font-size="22" font-weight="bold">16384 palabras · 24 consultas derivadas del prefijo</text>
+<text x="120" y="80">Nodos descartados (%)</text>
+<text x="480" y="80">Mediana por consulta (ms)</text>
+<text x="480" y="106" fill="#546b82">Exhaustivo</text>
+<text x="585" y="106" fill="#006c65">BKT</text>
+<text x="24" y="152" font-weight="bold">Radio 0</text>
+<rect x="120" y="137" width="240" height="18" fill="#eaf0f7"/>
+<rect x="120" y="137" width="239.927" height="18" fill="#394eaa"/>
+<text x="372" y="152">99.97%</text>
+<rect x="480" y="128" width="231.759" height="14" fill="#546b82"/>
+<text x="721.8" y="140">1.0209</text>
+<rect x="480" y="150" width="0.114" height="14" fill="#006c65"/>
+<text x="490.1" y="162">0.0005</text>
+<text x="24" y="222" font-weight="bold">Radio 1</text>
+<rect x="120" y="207" width="240" height="18" fill="#eaf0f7"/>
+<rect x="120" y="207" width="181.461" height="18" fill="#394eaa"/>
+<text x="372" y="222">75.61%</text>
+<rect x="480" y="198" width="232.350" height="14" fill="#546b82"/>
+<text x="722.3" y="210">1.0235</text>
+<rect x="480" y="220" width="96.132" height="14" fill="#006c65"/>
+<text x="586.1" y="232">0.4235</text>
+<text x="24" y="292" font-weight="bold">Radio 2</text>
+<rect x="120" y="277" width="240" height="18" fill="#eaf0f7"/>
+<rect x="120" y="277" width="73.199" height="18" fill="#394eaa"/>
+<text x="372" y="292">30.50%</text>
+<rect x="480" y="268" width="231.603" height="14" fill="#546b82"/>
+<text x="721.6" y="280">1.0203</text>
+<rect x="480" y="290" width="261.969" height="14" fill="#006c65"/>
+<text x="752.0" y="302">1.1540</text>
+<text x="24" y="362" font-weight="bold">5-NN</text>
+<rect x="120" y="347" width="240" height="18" fill="#eaf0f7"/>
+<rect x="120" y="347" width="40.612" height="18" fill="#394eaa"/>
+<text x="372" y="362">16.92%</text>
+<rect x="480" y="338" width="242.135" height="14" fill="#546b82"/>
+<text x="732.1" y="350">1.0666</text>
+<rect x="480" y="360" width="310.000" height="14" fill="#006c65"/>
+<text x="800.0" y="372">1.3656</text>
+</g></svg>

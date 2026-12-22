@@ -5,10 +5,12 @@ orienta el modelado, la evaluación y la indexación. El programa consultado no
 identifica al docente. Esta secuencia es una adaptación propia que incorpora
 artículos de Edgar Chávez y sus colaboradores.
 
-**Estado actual.** La [fase 0](https://github.com/marting07/information-retrieval/pull/1)
-ya se integró en la rama principal. La [fase 1](docs/fase1/README.md) incluye
-el recorrido exhaustivo y su [experimento de referencia](docs/fase1/informe.md).
-La siguiente estructura prevista es el BKT.
+**Estado actual.** Las fases [0](https://github.com/marting07/information-retrieval/pull/1)
+y [1](https://github.com/marting07/information-retrieval/pull/2) ya se integraron
+en la rama principal. La [fase 2a](docs/fase2a/README.md) compara el árbol BK
+con el [recorrido exhaustivo](docs/fase1/README.md). Consulta las
+[mediciones de poda y latencia](docs/fase2a/informe.md). La siguiente estructura
+prevista es el FQT.
 
 ## Palabras
 

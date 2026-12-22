@@ -11,6 +11,18 @@ from pathlib import Path
 CABECERA = "query_id,rank,item_id,word,distance,elapsed_ns,evaluations,load_ns".split(",")
 
 
+EXTRA_BKT = "build_ns,build_evaluations,nodes,index_bytes,pruned_branches".split(",")
+
+
+@dataclass(frozen=True)
+class MedidasBKT:
+    construccion_ns: int
+    distancias_construccion: int
+    nodos: int
+    bytes_indice: int
+    ramas_podadas: int
+
+
 @dataclass(frozen=True)
 class Vecino:
     id: int
@@ -24,17 +36,23 @@ class Respuesta:
     tiempo_ns: int
     evaluaciones: int
     carga_ns: int
+    bkt: MedidasBKT | None = None
 
 
-def leer(texto: str, cantidad: int) -> list[Respuesta]:
+def leer(texto: str, cantidad: int, *, bkt: bool = False) -> list[Respuesta]:
     filas = csv.reader(io.StringIO(texto, newline=""), strict=True)
-    if next(filas, None) != CABECERA:
+    cabecera = CABECERA + EXTRA_BKT if bkt else CABECERA
+    if next(filas, None) != cabecera:
         raise ValueError("Cabecera de búsqueda inesperada")
     lotes: list[list[Vecino]] = []
-    medidas: list[tuple[int, int, int]] = []
-    for q, pos, objeto, palabra, distancia, tiempo, conteo, carga in filas:
+    medidas: list[tuple[int, int, int, MedidasBKT | None]] = []
+    for fila in filas:
+        if len(fila) != len(cabecera):
+            raise ValueError("Número de columnas inesperado")
+        q, pos, objeto, palabra, distancia, tiempo, conteo, carga, *extra = fila
+        indice = MedidasBKT(*map(int, extra)) if bkt else None
         consulta, rango = int(q), int(pos)
-        valores = int(tiempo), int(conteo), int(carga)
+        valores = int(tiempo), int(conteo), int(carga), indice
         if consulta == len(lotes) + 1:
             lotes.append([])
             medidas.append(valores)
@@ -51,17 +69,18 @@ def leer(texto: str, cantidad: int) -> list[Respuesta]:
 
 
 def buscar(motor: Path, diccionario: Path, modo: str, valor: int,
-           consultas: list[str]) -> list[Respuesta]:
+           consultas: list[str], *, bkt: bool = False) -> list[Respuesta]:
     if modo not in ("radio", "knn") or valor < 0 or (modo == "knn" and valor == 0):
         raise ValueError("Se requiere radio ≥ 0 o k ≥ 1")
     if any("\n" in q or q.endswith("\r") for q in consultas):
         raise ValueError("Cada consulta debe ocupar una línea")
     entrada = "".join(q + "\n" for q in consultas).encode("utf-8")
+    opciones = ["--bkt"] if bkt else []
     proceso = subprocess.run(
-        [str(motor.resolve()), modo, str(valor), str(diccionario)],
+        [str(motor.resolve()), *opciones, modo, str(valor), str(diccionario)],
         input=entrada, capture_output=True, check=True,
     )
-    return leer(proceso.stdout.decode("utf-8"), len(consultas))
+    return leer(proceso.stdout.decode("utf-8"), len(consultas), bkt=bkt)
 
 
 def main() -> None:
@@ -70,6 +89,7 @@ def main() -> None:
     parser.add_argument("diccionario", type=Path)
     parser.add_argument("modo", choices=("radio", "knn"))
     parser.add_argument("valor", type=int)
+    parser.add_argument("--bkt", action="store_true", help="Construir un árbol BK por lote")
     args = parser.parse_args()
     try:
         if sys.stdin.isatty():
@@ -79,11 +99,14 @@ def main() -> None:
                 linea.removesuffix(b"\r\n").removesuffix(b"\n").decode("utf-8")
                 for linea in sys.stdin.buffer
             ]
-        resultados = buscar(args.motor, args.diccionario, args.modo, args.valor, consultas)
+        resultados = buscar(args.motor, args.diccionario, args.modo, args.valor, consultas, bkt=args.bkt)
     except (ValueError, EOFError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
     for i, respuesta in enumerate(resultados, 1):
         print(f"Consulta {i} · {respuesta.evaluaciones} distancias · {respuesta.tiempo_ns} ns")
+        if respuesta.bkt is not None:
+            indice = respuesta.bkt
+            print(f"  BKT · {indice.nodos} nodos · {indice.ramas_podadas} ramas podadas")
         if not respuesta.vecinos:
             print("  Sin coincidencias")
         for j, vecino in enumerate(respuesta.vecinos, 1):

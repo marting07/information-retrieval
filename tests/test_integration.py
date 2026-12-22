@@ -76,3 +76,39 @@ class Busqueda(unittest.TestCase):
         self.path.write_bytes(b"\xff")
         with self.assertRaises(subprocess.CalledProcessError):
             self.buscar("radio", 1, ["x"])
+
+
+class ArbolBK(unittest.TestCase):
+    def test_lote_y_medidas_de_indice(self):
+        from laboratorio.buscar import buscar
+
+        ruta = MOTOR.parents[2] / "ejemplos/palabras.txt"
+        consultas = ["casa", "perro", "", "casa"]
+        for modo, valor in [("radio", 1), ("knn", 2)]:
+            referencia = buscar(MOTOR, ruta, modo, valor, consultas)
+            lote = buscar(MOTOR, ruta, modo, valor, consultas, bkt=True)
+            for a, b in zip(referencia, lote, strict=True):
+                self.assertIsNone(a.bkt)
+                self.assertEqual(a.vecinos, b.vecinos)
+                self.assertEqual(b.bkt.nodos, 4)
+                self.assertEqual(b.bkt.distancias_construccion, 4)
+                self.assertGreater(b.bkt.bytes_indice, 0)
+                self.assertEqual(b.bkt.construccion_ns, lote[0].bkt.construccion_ns)
+            self.assertEqual(lote[0].evaluaciones, 3)
+            self.assertEqual(lote[0].bkt.ramas_podadas, 1)
+
+    def test_duplicados_escapes_y_consultas_sin_vecinos(self):
+        from tempfile import TemporaryDirectory
+        from laboratorio.buscar import buscar
+
+        with TemporaryDirectory() as d:
+            ruta = Path(d) / "diccionario.txt"
+            for texto in ["", '\nñ\nñ\na,"b"\n']:
+                ruta.write_text(texto, encoding="utf-8")
+                qs = ["", "ñ", 'a,"b"', "ausente"]
+                lote = buscar(MOTOR, ruta, "radio", 0, qs, bkt=True)
+                for q, respuesta in zip(qs, lote, strict=True):
+                    esperado, = buscar(MOTOR, ruta, "radio", 0, [q])
+                    self.assertEqual(esperado.vecinos, respuesta.vecinos)
+                    self.assertEqual(respuesta.bkt.nodos, 3 if texto else 0)
+                self.assertFalse(lote[-1].vecinos)

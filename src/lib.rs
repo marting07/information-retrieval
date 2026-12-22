@@ -1,5 +1,8 @@
-//! Referencia exacta para consultas sobre palabras. Los identificadores comienzan en 1.
+//! Búsqueda exhaustiva y búsqueda exacta con un árbol BK. Los identificadores comienzan en 1.
 #![forbid(unsafe_code)]
+
+mod bkt;
+pub use bkt::{BkResults, BkTree};
 
 /// Distancia de edición con costo unitario sobre valores escalares Unicode.
 pub fn levenshtein(a: &str, b: &str) -> usize {
@@ -68,38 +71,69 @@ impl Dictionary {
     pub fn search(&self, query: &str, mode: Search) -> Results {
         let query: Vec<_> = query.chars().collect();
         let mut row = Vec::new();
-        let mut hits = Vec::new();
+        let mut candidates = Candidates::new(mode);
         let mut evaluations = 0;
         for (index, word) in self.words.iter().enumerate() {
             let d = distance(&query, word, &mut row);
             evaluations += 1;
-            let hit = Hit {
+            candidates.offer(Hit {
                 distance: d,
                 id: index + 1,
-            };
-            match mode {
-                Search::Radius(radius) if d > radius => continue,
-                Search::Nearest(k) if hits.len() == k.get() => {
-                    // La raíz es el peor de los k candidatos retenidos.
-                    if hit < hits[0] {
-                        hits[0] = hit;
-                        sift_down(&mut hits);
-                    }
-                }
-                _ => {
-                    hits.push(hit);
-                    let mut child = hits.len() - 1;
-                    while child > 0 {
-                        let parent = (child - 1) / 2;
-                        if hits[parent] >= hits[child] {
-                            break;
-                        }
-                        hits.swap(parent, child);
-                        child = parent;
-                    }
-                }
-            }
+            });
         }
+        candidates.finish(evaluations)
+    }
+}
+
+// Mismo orden y desempate para todos los recorridos.
+struct Candidates {
+    mode: Search,
+    hits: Vec<Hit>,
+}
+
+impl Candidates {
+    fn new(mode: Search) -> Self {
+        Self {
+            mode,
+            hits: Vec::new(),
+        }
+    }
+
+    fn radius(&self) -> usize {
+        match self.mode {
+            Search::Radius(r) => r,
+            Search::Nearest(k) if self.hits.len() == k.get() => self.hits[0].distance,
+            Search::Nearest(_) => usize::MAX,
+        }
+    }
+
+    fn offer(&mut self, hit: Hit) {
+        let hits = &mut self.hits;
+        match self.mode {
+            Search::Radius(radius) if hit.distance > radius => return,
+            Search::Nearest(k) if hits.len() == k.get() => {
+                if hit < hits[0] {
+                    hits[0] = hit;
+                    sift_down(hits);
+                }
+                return;
+            }
+            _ => {}
+        }
+        hits.push(hit);
+        let mut child = hits.len() - 1;
+        while child > 0 {
+            let parent = (child - 1) / 2;
+            if hits[parent] >= hits[child] {
+                break;
+            }
+            hits.swap(parent, child);
+            child = parent;
+        }
+    }
+
+    fn finish(self, evaluations: usize) -> Results {
+        let mut hits = self.hits;
         // Extraer máximos al final del arreglo da orden ascendente.
         for end in (1..hits.len()).rev() {
             hits.swap(0, end);

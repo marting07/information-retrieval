@@ -45,6 +45,28 @@ se descarta toda la salida. Python valida la cabecera, el orden de las consultas
 los rangos, las medidas repetidas y el total de respuestas. El cliente conserva
 el lote completo en memoria. Para grandes volúmenes usar lotes acotados.
 
+## Índice opcional de la fase 2a
+
+La opción `--bkt` antes de `radio` o `knn` construye un [árbol BK](fase2a/README.md)
+después de cargar el diccionario. Este se mantiene inmutable mientras exista
+el índice. La carga y construcción se realizan una sola vez por proceso.
+En Python se activa con `buscar(..., bkt=True)`. Sin esta opción el formato
+de la fase 1 permanece intacto.
+
+| Campo adicional | Alcance | Significado |
+| --- | --- | --- |
+| `build_ns` | Lote | Tiempo de construcción en nanosegundos, excluida la lectura del diccionario. |
+| `build_evaluations` | Lote | Distancias calculadas durante la inserción. |
+| `nodes` | Lote | Número de cadenas distintas. |
+| `index_bytes` | Lote | Capacidad reservada para nodos, aristas e identificadores duplicados. Excluye diccionario, asignador y memoria temporal. |
+| `pruned_branches` | Consulta | Subárboles excluidos por su cota, contados una sola vez. |
+
+Las columnas se añaden en este orden incluso para una consulta sin resultados.
+El campo `evaluations` cuenta pivotes visitados. Los nodos descartados son
+`nodes - evaluations`. Los identificadores duplicados comparten el cálculo de
+su pivote. El cliente recoge las cinco medidas en `Respuesta.bkt`, que vale
+`None` para una búsqueda exhaustiva.
+
 ## Compatibilidad con la fase 0
 
 `proximidad demo ID [ID ...]` y `python3 -m laboratorio.demo` conservan su
