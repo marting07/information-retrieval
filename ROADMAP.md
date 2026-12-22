@@ -11,6 +11,8 @@ artículos de Edgar Chávez y sus colaboradores.
 en la rama principal. La [fase 2b](docs/fase2b/README.md) compara el FQT con
 el [BKT](docs/fase2a/README.md) y el [barrido](docs/fase1/README.md).
 El [informe](docs/fase2b/informe.md) incluye tres capacidades de hoja.
+El [explorador visual](README.md#explorador-visual) permite seguir una misma
+consulta paso a paso en los tres métodos y observar los cambios del radio.
 La fase 2c estudiará el FHFQT de altura fija.
 
 ## Palabras

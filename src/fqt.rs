@@ -1,6 +1,7 @@
 //! Árbol de consultas fijas. Cada nivel comparte un único pivote.
 //! Los objetos, incluidos los pivotes, se recuperan solo desde las hojas.
 use super::{Candidates, Dictionary, Hit, Results, Search, distance, queue_children};
+use crate::trace::{Action, NodeView, Step, capture};
 use std::collections::HashMap;
 use std::mem::size_of;
 use std::num::NonZeroUsize;
@@ -128,6 +129,51 @@ impl<'a> FqTree<'a> {
     /// La caché vive solo durante esta consulta. Se llena al llegar por primera
     /// vez a cada nivel, incluso cuando el recorrido visita varias ramas.
     pub fn search(&self, query: &str, mode: Search) -> FqResults {
+        self.run(query, mode, |_, _, _, _, _| {})
+    }
+
+    /// Estructura del índice con identificadores de línea basados en uno.
+    pub fn layout(&self) -> Vec<NodeView> {
+        self.nodes
+            .iter()
+            .map(|node| match node {
+                Node::Split { level, children } => NodeView {
+                    pivot: Some(self.groups[self.pivots[*level]].first + 1),
+                    records: Vec::new(),
+                    children: children.clone(),
+                },
+                Node::Leaf(ids) => NodeView {
+                    pivot: None,
+                    records: ids
+                        .iter()
+                        .flat_map(|&id| {
+                            let g = &self.groups[id];
+                            std::iter::once(&g.first)
+                                .chain(&g.duplicates)
+                                .map(|i| i + 1)
+                        })
+                        .collect(),
+                    children: Vec::new(),
+                },
+            })
+            .collect()
+    }
+
+    /// La traza copia candidatos en cada paso. Reservar para ejemplos pequeños.
+    pub fn trace(&self, query: &str, mode: Search) -> (FqResults, Vec<Step>) {
+        let mut steps = Vec::new();
+        let result = self.run(query, mode, |node, action, id, value, state| {
+            capture(&mut steps, node, action, id, value, state);
+        });
+        (result, steps)
+    }
+
+    fn run(
+        &self,
+        query: &str,
+        mode: Search,
+        mut observe: impl FnMut(usize, Action, usize, usize, &Candidates),
+    ) -> FqResults {
         let query: Vec<_> = query.chars().collect();
         let mut candidates = Candidates::new(mode);
         let mut cache = Vec::new();
@@ -140,11 +186,13 @@ impl<'a> FqTree<'a> {
         }
         while let Some((index, lower)) = pending.pop() {
             if lower > candidates.radius() {
+                observe(index, Action::Prune, 0, lower, &candidates);
                 pruned_branches += 1;
                 continue;
             }
             match &self.nodes[index] {
                 Node::Split { level, children } => {
+                    let cached = *level < cache.len();
                     let d = if let Some(&d) = cache.get(*level) {
                         pivot_reuses += 1;
                         d
@@ -155,8 +203,26 @@ impl<'a> FqTree<'a> {
                         cache.push(d);
                         d
                     };
-                    pruned_branches +=
-                        queue_children(&mut pending, children, lower, d, candidates.radius());
+                    let action = if cached {
+                        Action::CachedPivot
+                    } else {
+                        Action::Pivot
+                    };
+                    observe(
+                        index,
+                        action,
+                        self.groups[self.pivots[*level]].first + 1,
+                        d,
+                        &candidates,
+                    );
+                    pruned_branches += queue_children(
+                        &mut pending,
+                        children,
+                        lower,
+                        d,
+                        candidates.radius(),
+                        |child, bound| observe(child, Action::Prune, 0, bound, &candidates),
+                    );
                 }
                 Node::Leaf(ids) => {
                     for &id in ids {
@@ -177,6 +243,12 @@ impl<'a> FqTree<'a> {
                                 });
                             }
                         }
+                        let action = if group.pivot_level.is_some() {
+                            Action::CachedLeaf
+                        } else {
+                            Action::Leaf
+                        };
+                        observe(index, action, group.first + 1, d, &candidates);
                     }
                 }
             }

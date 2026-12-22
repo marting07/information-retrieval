@@ -10,6 +10,31 @@ El [informe comparativo](informe.md) separa el trabajo que se ahorra en los
 nodos internos del trabajo que todavía queda en las hojas. Compara el FQT
 con el [BKT](../fase2a/README.md) y el [barrido](../fase1/README.md).
 
+## Recorrido interactivo
+
+Genera el [explorador](../../README.md#explorador-visual) con
+`python3 -B -m laboratorio.visualizar --abrir`. La vista inicial corresponde
+al ejemplo resuelto de esta página. Pulsa un nodo para ir a su primera
+intervención o mueve el control de pasos para avanzar y retroceder.
+
+1. Sigue las dos ramas que tienen **ab** como pivote. En el paso 2 calculamos
+   la distancia cero. En el 5 la rama derecha la toma de la caché.
+2. En el paso 6 la arista hacia **cc** vale 2. La distancia a **ab** vale 0,
+   así que la cota inferior es |0 − 2| = 2. Supera el radio 1 y podemos
+   descartar **cc** sin calcular su distancia a la consulta.
+3. Al terminar, compara las tarjetas. Los tres métodos devuelven las mismas
+   cuatro palabras. El FQT calculó cuatro distancias, el BKT y el barrido
+   calcularon cinco. El visor cuenta tres reusos, uno entre nodos internos y
+   dos en hojas. La columna de reusos del informe mide solo el primero.
+4. Selecciona **k vecinos** con k = 1. Observa cuándo el radio pasa de infinito
+   a cero y qué ramas dejan de ser útiles. Cambia la capacidad de hoja para
+   ver cómo el árbol distribuye el trabajo entre pivotes y hojas.
+
+El contorno marca el paso actual. El violeta representa una lectura de la
+caché y el naranja identifica ramas descartadas. Los vecinos del panel
+cambian en cada paso. Las tarjetas inferiores siempre muestran el costo
+final de la consulta, medido en evaluaciones de Levenshtein.
+
 ## Ejemplo resuelto
 
 Construimos el árbol con el [diccionario de cinco palabras](../../ejemplos/fqt.txt)

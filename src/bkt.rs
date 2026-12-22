@@ -1,6 +1,7 @@
 //! Árbol de Burkhard y Keller sobre Levenshtein. Los nodos usan índices
 //! en un vector para evitar recursión incluso en árboles degenerados.
 use super::{Candidates, Dictionary, Hit, Results, Search, distance, queue_children};
+use crate::trace::{Action, NodeView, Step, capture};
 use std::mem::size_of;
 
 struct Node {
@@ -75,6 +76,39 @@ impl<'a> BkTree<'a> {
 
     /// Una evaluación por nodo visitado, aunque incluya varios registros.
     pub fn search(&self, query: &str, mode: Search) -> BkResults {
+        self.run(query, mode, |_, _, _, _, _| {})
+    }
+
+    /// Estructura del índice con identificadores de línea basados en uno.
+    pub fn layout(&self) -> Vec<NodeView> {
+        self.nodes
+            .iter()
+            .map(|node| NodeView {
+                pivot: Some(node.pivot + 1),
+                records: std::iter::once(&node.pivot)
+                    .chain(&node.duplicates)
+                    .map(|i| i + 1)
+                    .collect(),
+                children: node.children.clone(),
+            })
+            .collect()
+    }
+
+    /// La traza copia candidatos en cada paso. Reservar para ejemplos pequeños.
+    pub fn trace(&self, query: &str, mode: Search) -> (BkResults, Vec<Step>) {
+        let mut steps = Vec::new();
+        let result = self.run(query, mode, |node, action, id, value, state| {
+            capture(&mut steps, node, action, id, value, state);
+        });
+        (result, steps)
+    }
+
+    fn run(
+        &self,
+        query: &str,
+        mode: Search,
+        mut observe: impl FnMut(usize, Action, usize, usize, &Candidates),
+    ) -> BkResults {
         let query: Vec<_> = query.chars().collect();
         let mut row = Vec::new();
         let mut candidates = Candidates::new(mode);
@@ -87,6 +121,7 @@ impl<'a> BkTree<'a> {
         while let Some((index, lower)) = pending.pop() {
             // El radio k-NN puede haber disminuido desde que se apiló esta rama.
             if lower > candidates.radius() {
+                observe(index, Action::Prune, 0, lower, &candidates);
                 pruned_branches += 1;
                 continue;
             }
@@ -102,8 +137,15 @@ impl<'a> BkTree<'a> {
                 }
             }
 
-            pruned_branches +=
-                queue_children(&mut pending, &node.children, lower, d, candidates.radius());
+            observe(index, Action::Bkt, node.pivot + 1, d, &candidates);
+            pruned_branches += queue_children(
+                &mut pending,
+                &node.children,
+                lower,
+                d,
+                candidates.radius(),
+                |child, bound| observe(child, Action::Prune, 0, bound, &candidates),
+            );
         }
         BkResults {
             results: candidates.finish(evaluations),

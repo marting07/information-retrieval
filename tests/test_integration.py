@@ -157,3 +157,35 @@ class ArbolConsultasFijas(unittest.TestCase):
             self.assertEqual((p.returncode, p.stdout), (2, b""))
         with self.assertRaises(ValueError):
             buscar(MOTOR, ruta, "knn", 2, ["ab"], bkt=True, fqt=1)
+
+
+class Explorador(unittest.TestCase):
+    def test_recorridos_portatiles(self):
+        import json
+        import sys
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as carpeta:
+            archivo = Path(carpeta) / "visor.html"
+            subprocess.run(
+                [sys.executable, "-B", "-m", "laboratorio.visualizar", "--salida", archivo],
+                cwd=MOTOR.parents[2], check=True, capture_output=True,
+            )
+            contenido = archivo.read_text(encoding="utf-8")
+        self.assertNotIn("__RECORRIDOS__", contenido)
+        ejemplos = json.loads(contenido.split('type="application/json">')[1].split("</script>")[0])
+        self.assertEqual(len(ejemplos), 3)
+        for ejemplo in ejemplos:
+            metodos = ejemplo["metodos"]
+            self.assertEqual(set(metodos), {"scan", "bkt", "fqt1", "fqt2", "fqt4"})
+            limites = [f"r{i}" for i in range(4)]
+            limites.extend(f"k{i+1}" for i in range(len(ejemplo["palabras"])))
+            claves = {f"{i}-{lim}" for i in range(len(ejemplo["consultas"])) for lim in limites}
+            for series in metodos.values():
+                self.assertEqual(set(series), claves | {"node"})
+                for clave in claves:
+                    self.assertEqual(series[clave][-1][5], metodos["scan"][clave][-1][5])
+                    for nodo, accion, _, valor, radio, _ in series[clave]:
+                        self.assertIn(nodo, range(len(series["node"])))
+                        if accion == "Prune":
+                            self.assertGreater(valor, radio)

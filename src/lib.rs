@@ -1,6 +1,8 @@
 //! Búsqueda exacta por recorrido exhaustivo, BKT y FQT. Los identificadores comienzan en 1.
 #![forbid(unsafe_code)]
 
+pub mod trace;
+use trace::{Action, Step};
 mod bkt;
 mod fqt;
 pub use bkt::{BkResults, BkTree};
@@ -71,6 +73,24 @@ impl Dictionary {
     }
 
     pub fn search(&self, query: &str, mode: Search) -> Results {
+        self.run(query, mode, |_, _, _| {})
+    }
+
+    /// Conserva una instantánea de los resultados por fila para el visor.
+    pub fn trace(&self, query: &str, mode: Search) -> (Results, Vec<Step>) {
+        let mut steps = Vec::new();
+        let result = self.run(query, mode, |index, d, state| {
+            trace::capture(&mut steps, index, Action::Scan, index + 1, d, state);
+        });
+        (result, steps)
+    }
+
+    fn run(
+        &self,
+        query: &str,
+        mode: Search,
+        mut observe: impl FnMut(usize, usize, &Candidates),
+    ) -> Results {
         let query: Vec<_> = query.chars().collect();
         let mut row = Vec::new();
         let mut candidates = Candidates::new(mode);
@@ -82,6 +102,7 @@ impl Dictionary {
                 distance: d,
                 id: index + 1,
             });
+            observe(index, d, &candidates);
         }
         candidates.finish(evaluations)
     }
@@ -171,6 +192,7 @@ fn queue_children(
     lower: usize,
     d: usize,
     radius: usize,
+    mut prune: impl FnMut(usize, usize),
 ) -> usize {
     let start = pending.len();
     let mut best = start;
@@ -181,6 +203,8 @@ fn queue_children(
             if bound < pending[best].1 {
                 best = pending.len() - 1;
             }
+        } else {
+            prune(child, bound);
         }
     }
     if pending.len() > start {

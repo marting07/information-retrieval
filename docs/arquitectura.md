@@ -6,6 +6,22 @@ de la entrada estándar. El [cliente Python](../laboratorio/buscar.py) inicia
 un proceso por lote, sin intérprete de comandos. Una solicitud individual es
 un lote de una consulta.
 
+## Explorador visual
+
+El [generador de Python](../laboratorio/visualizar.py) compila el ejemplo
+[recorrido](../examples/recorrido.rs) con Cargo en modo desconectado. El
+ejemplo registra las búsquedas del motor mediante un observador opcional.
+Una [traza](../src/trace.rs) contiene el nodo, la acción, el identificador
+de línea, la distancia o cota, el radio vigente y los vecinos ordenados de
+cada paso. El ejemplo limita el diccionario a doce entradas porque conserva
+una copia de los vecinos por paso. La búsqueda habitual omite esas copias.
+
+Antes de exportar, Rust comprueba el resultado de cada recorrido contra
+el barrido. Python inserta los datos en una [plantilla](../laboratorio/visor.html)
+con SVG y JavaScript para reproducir la secuencia en el navegador. El HTML
+funciona sin servidor ni recursos externos. El conjunto de consultas es fijo
+y el archivo contiene las palabras completas de los ejemplos sintéticos.
+
 ## Entrada
 
 ```sh

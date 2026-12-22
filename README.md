@@ -5,6 +5,26 @@ texto. Comenzamos con un diccionario de palabras y avanzamos hacia colecciones
 de documentos. Consulta la [ruta de estudio](ROADMAP.md) y el
 [protocolo experimental](docs/experimentos.md).
 
+## Explorador visual
+
+Con Rust y Python instalados como se indica abajo, ejecuta desde la raíz del repositorio
+
+```sh
+python3 -B -m laboratorio.visualizar --abrir
+```
+
+![Paso 6 del FQT, con el pivote compartido ab en violeta y la rama cc descartada en naranja](docs/fase2b/visor.png)
+
+Pulsa **Reproducir** o usa las flechas ← y →. En el ejemplo inicial, el FQT
+comparte el pivote **ab** en el paso 5 y descarta **cc** en el paso 6.
+Cambia de método en las tarjetas de comparación para seguir la misma consulta
+en el BKT y en el barrido. Prueba también **Palabras** con **casa** y k vecinos.
+
+El archivo generado en `results/visor.html` se puede abrir sin conexión.
+Contiene recorridos de tres diccionarios sintéticos, con consultas y parámetros
+predefinidos. La [guía del visor](docs/fase2b/README.md#recorrido-interactivo)
+explica las decisiones del árbol. Para consultas libres usa la terminal.
+
 ## Fase 1 · Buscar palabras
 
 El [ejercicio resuelto](docs/fase1/README.md) explica la distancia de Levenshtein,
