@@ -177,7 +177,9 @@ class Explorador(unittest.TestCase):
         self.assertEqual(len(ejemplos), 3)
         for ejemplo in ejemplos:
             metodos = ejemplo["metodos"]
-            self.assertEqual(set(metodos), {"scan", "bkt", "fqt1", "fqt2", "fqt4"})
+            self.assertEqual(set(metodos), {
+                "scan", "bkt", "fqt1", "fqt2", "fqt4", "fhfqt1", "fhfqt2", "fhfqt3", "fhfqt4",
+            })
             limites = [f"r{i}" for i in range(4)]
             limites.extend(f"k{i+1}" for i in range(len(ejemplo["palabras"])))
             claves = {f"{i}-{lim}" for i in range(len(ejemplo["consultas"])) for lim in limites}
@@ -189,3 +191,35 @@ class Explorador(unittest.TestCase):
                         self.assertIn(nodo, range(len(series["node"])))
                         if accion == "Prune":
                             self.assertGreater(valor, radio)
+
+
+class AlturaFija(unittest.TestCase):
+    def test_lotes_y_candidatos(self):
+        from laboratorio.buscar import buscar
+
+        ruta = MOTOR.parents[2] / "ejemplos/fqt.txt"
+        qs = ["ab", "zz", "", "ab"]
+        for modo, valor in [("radio", 1), ("knn", 2)]:
+            referencia = buscar(MOTOR, ruta, modo, valor, qs)
+            for h in range(6):
+                lote = buscar(MOTOR, ruta, modo, valor, qs, fhfqt=h)
+                for r, ref in zip(lote, referencia, strict=True):
+                    self.assertEqual(r.vecinos, ref.vecinos)
+                    self.assertEqual(r.fqt.niveles, h)
+                    self.assertEqual(r.fqt.distancias_construccion, 5*h)
+                    self.assertLessEqual(r.fqt.candidatos_hoja, 5)
+                self.assertEqual(lote[0].fqt, lote[-1].fqt)
+                if modo == "radio" and h == 2:
+                    self.assertEqual(lote[0].fqt.candidatos_hoja, 4)
+                    self.assertEqual(lote[0].fqt.usos_cache_nivel, 2)
+
+    def test_rechaza_alturas_imposibles_e_indices_simultaneos(self):
+        from laboratorio.buscar import buscar
+
+        ruta = MOTOR.parents[2] / "ejemplos/fqt.txt"
+        for flags in [("--fhfqt", "-1"), ("--fhfqt", "6"), ("--fhfqt", "1", "--fqt", "1")]:
+            p = subprocess.run([MOTOR, *flags, "radio", "1", ruta], input=b"ab\n", capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        for opciones in [dict(fhfqt=-1), dict(fhfqt=0, bkt=True), dict(fhfqt=1, fqt=1)]:
+            with self.assertRaises(ValueError):
+                buscar(MOTOR, ruta, "radio", 1, ["ab"], **opciones)

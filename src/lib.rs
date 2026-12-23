@@ -1,4 +1,4 @@
-//! Búsqueda exacta por recorrido exhaustivo, BKT y FQT. Los identificadores comienzan en 1.
+//! Búsqueda exacta por recorrido exhaustivo, BKT, FQT y FHFQT. Los identificadores comienzan en 1.
 #![forbid(unsafe_code)]
 
 pub mod trace;

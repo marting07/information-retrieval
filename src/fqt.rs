@@ -1,4 +1,4 @@
-//! Árbol de consultas fijas. Cada nivel comparte un único pivote.
+//! Árboles de consultas fijas por capacidad (FQT) o altura (FHFQT). Cada nivel comparte un único pivote.
 //! Los objetos, incluidos los pivotes, se recuperan solo desde las hojas.
 use super::{Candidates, Dictionary, Hit, Results, Search, distance, queue_children};
 use crate::trace::{Action, NodeView, Step, capture};
@@ -18,6 +18,12 @@ enum Node {
         level: usize,
         children: Vec<(usize, usize)>,
     },
+}
+
+#[derive(Clone, Copy)]
+enum Stop {
+    Capacity(NonZeroUsize),
+    Height(usize),
 }
 
 pub struct FqTree<'a> {
@@ -43,6 +49,23 @@ pub struct FqResults {
 impl<'a> FqTree<'a> {
     /// La capacidad cuenta cadenas distintas. El orden de los grupos sigue al archivo.
     pub fn new(dictionary: &'a Dictionary, capacity: NonZeroUsize) -> Self {
+        let mut tree = Self::grouped(dictionary);
+        tree.build(Stop::Capacity(capacity));
+        tree
+    }
+
+    /// FHFQT con un pivote distinto por nivel, incluso para ramas de un solo objeto.
+    /// La altura cero deja todos los grupos en la raíz. El índice vacío no tiene niveles.
+    pub fn fixed_height(dictionary: &'a Dictionary, height: usize) -> Result<Self, &'static str> {
+        let mut tree = Self::grouped(dictionary);
+        if !tree.groups.is_empty() && height > tree.groups.len() {
+            return Err("La altura del FHFQT supera el número de cadenas distintas.");
+        }
+        tree.build(Stop::Height(height));
+        Ok(tree)
+    }
+
+    fn grouped(dictionary: &'a Dictionary) -> Self {
         let mut groups: Vec<Group> = Vec::new();
         let mut seen: HashMap<&[char], usize> = HashMap::new();
         for (index, word) in dictionary.words.iter().enumerate() {
@@ -58,40 +81,45 @@ impl<'a> FqTree<'a> {
             }
         }
         drop(seen);
-        let mut tree = Self {
+        Self {
             dictionary,
             groups,
             nodes: Vec::new(),
             pivots: Vec::new(),
             build_evaluations: 0,
-        };
-        if !tree.groups.is_empty() {
-            tree.build(capacity.get());
         }
-        tree
     }
 
-    fn build(&mut self, capacity: usize) {
+    fn build(&mut self, stop: Stop) {
+        if self.groups.is_empty() {
+            return;
+        }
         // Los grupos se mantienen en las hojas mientras esperan su partición.
         self.nodes
             .push(Node::Leaf((0..self.groups.len()).collect()));
+        if matches!(stop, Stop::Height(0)) {
+            return;
+        }
         let mut active = vec![0];
         let mut row = Vec::new();
         while !active.is_empty() {
-            // Elegir el primer grupo de la hoja más grande garantiza progreso:
-            // al menos ese grupo quedará aislado en una arista de distancia cero.
-            let mut largest = capacity;
+            let level = self.pivots.len();
+            let mut largest = match stop {
+                Stop::Height(_) => 0,
+                Stop::Capacity(capacity) => capacity.get(),
+            };
+            // Cada pivote anterior quedó aislado en su arista cero. Al prolongar
+            // ramas unitarias, omitirlo para elegir un pivote nuevo en cada nivel.
             let mut pivot = None;
             for &index in &active {
                 if let Node::Leaf(ids) = &self.nodes[index] {
-                    if ids.len() > largest {
+                    if ids.len() > largest && self.groups[ids[0]].pivot_level.is_none() {
                         largest = ids.len();
                         pivot = Some(ids[0]);
                     }
                 }
             }
             let Some(pivot) = pivot else { break };
-            let level = self.pivots.len();
             self.pivots.push(pivot);
             self.groups[pivot].pivot_level = Some(level);
             let words = &self.dictionary.words;
@@ -114,7 +142,11 @@ impl<'a> FqTree<'a> {
                 let mut children = Vec::with_capacity(bins.len());
                 for (edge, ids) in bins {
                     let child = self.nodes.len();
-                    if ids.len() > capacity {
+                    let expand = match stop {
+                        Stop::Height(h) => level + 1 < h,
+                        Stop::Capacity(capacity) => ids.len() > capacity.get(),
+                    };
+                    if expand {
                         next.push(child);
                     }
                     children.push((edge, child));

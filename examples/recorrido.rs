@@ -54,12 +54,19 @@ fn main() -> io::Result<()> {
     assert!((1..=12).contains(&n), "El visor usa diccionarios pequeños");
     let dict = Dictionary::from_text(&text);
     let bk = BkTree::new(&dict);
-    let fixed = [1, 2, 4].map(|capacity| {
-        (
-            format!("fqt{capacity}"),
-            FqTree::new(&dict, NonZeroUsize::new(capacity).unwrap()),
-        )
-    });
+    let mut fixed = [1, 2, 4]
+        .map(|capacity| {
+            (
+                format!("fqt{capacity}"),
+                FqTree::new(&dict, NonZeroUsize::new(capacity).unwrap()),
+            )
+        })
+        .into_iter()
+        .collect::<Vec<_>>();
+    for height in 1..=4 {
+        let tree = FqTree::fixed_height(&dict, height).map_err(io::Error::other)?;
+        fixed.push((format!("fhfqt{height}"), tree));
+    }
     layout(
         "scan",
         (1..=n)
@@ -107,6 +114,13 @@ fn main() -> io::Result<()> {
                     steps
                         .iter()
                         .filter(|s| matches!(s.action, Action::Prune))
+                        .count()
+                );
+                assert_eq!(
+                    found.leaf_reuses + found.leaf_evaluations,
+                    steps
+                        .iter()
+                        .filter(|s| matches!(s.action, Action::Leaf | Action::CachedLeaf))
                         .count()
                 );
                 export(name, &key, &baseline, found.results, steps);

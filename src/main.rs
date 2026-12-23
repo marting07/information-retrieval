@@ -1,4 +1,4 @@
-//! Búsqueda exhaustiva, BKT o FQT por líneas UTF-8 y demostración del transporte.
+//! Búsqueda exhaustiva, BKT, FQT o FHFQT por líneas UTF-8 y demostración del transporte.
 #![forbid(unsafe_code)]
 
 use proximidad::{BkTree, Dictionary, FqTree, Search};
@@ -34,6 +34,7 @@ enum Method {
     Scan,
     Bkt,
     Fqt(NonZeroUsize),
+    Fhfqt(usize),
 }
 
 enum Index<'a> {
@@ -50,6 +51,10 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
     let index = match method {
         Method::Scan => Index::Scan,
         Method::Bkt => Index::Bkt(BkTree::new(&dictionary)),
+        Method::Fhfqt(height) => Index::Fqt(
+            FqTree::fixed_height(&dictionary, height)
+                .map_err(|msg| io::Error::new(io::ErrorKind::InvalidInput, msg))?,
+        ),
         Method::Fqt(capacity) => Index::Fqt(FqTree::new(&dictionary, capacity)),
     };
     let build_ns = start.elapsed().as_nanos();
@@ -149,6 +154,13 @@ fn main() -> ExitCode {
             };
             (Method::Fqt(capacity), tail)
         }
+        [flag, size, tail @ ..] if flag == "--fhfqt" => {
+            let Ok(height) = size.parse() else {
+                eprintln!("La altura del FHFQT debe ser un entero no negativo.");
+                return ExitCode::from(2);
+            };
+            (Method::Fhfqt(height), tail)
+        }
         _ => (Method::Scan, args.as_slice()),
     };
     let result = match rest {
@@ -174,13 +186,17 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--bkt | --fqt CAPACIDAD] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--bkt | --fqt CAPACIDAD | --fhfqt ALTURA] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }
     };
     match result.and_then(|_| output.flush()) {
         Ok(()) => ExitCode::SUCCESS,
+        Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
+            eprintln!("{error}");
+            ExitCode::from(2)
+        }
         Err(error) => {
             eprintln!("Error de entrada o salida: {error}");
             ExitCode::FAILURE

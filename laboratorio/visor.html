@@ -48,12 +48,17 @@ svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;strok
 #formula{background:var(--highlight);padding:11px;font:600 14px/1.45 ui-monospace,monospace;color:var(--blue);border-radius:8px;overflow-wrap:anywhere}
 .stats{border-block:1px solid var(--border);padding:13px 0;align-items:flex-start;gap:0}.stats div{flex:1;text-align:center;color:var(--muted);font-size:12px}.stats div+div{border-left:1px solid var(--border)}.stats b{display:block;font-size:23px;line-height:1.2;color:var(--ink)}
 .tags{gap:6px;flex-wrap:wrap;margin-top:9px}.tag{border-radius:6px;padding:4px 7px;font-size:13px;font-weight:600;background:var(--highlight);color:var(--blue)}.tag i{font:12px ui-monospace,monospace;margin-left:6px}.quiet{font-size:13px;color:var(--muted)}
-.compare{padding:17px 20px}.methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}.method{padding:12px 14px;text-align:left;min-height:80px}.method[aria-pressed=true]{border-color:var(--action);background:var(--highlight)}.method .row{justify-content:space-between;flex-wrap:wrap;font-size:14px}
+.compare{padding:17px 20px}.methods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}.method{padding:12px 14px;text-align:left;min-height:80px}.method[aria-pressed=true]{border-color:var(--action);background:var(--highlight)}.method .row{justify-content:space-between;flex-wrap:wrap;font-size:14px}
 .track{margin:10px 0 6px;height:6px;background:var(--border);border-radius:6px;overflow:hidden}.track div{height:100%;border-radius:6px;background:#8393b2}.method[aria-pressed=true] .track div{background:var(--action)}
 .method .quiet{font-weight:400;font-size:12px}details{margin:17px 2px 0;color:var(--muted);font-size:14px}summary{cursor:pointer;font-weight:600}details p{max-width:92ch;margin:10px 0}
 #home{white-space:nowrap;font-size:14px;color:#f7faff;border-color:#8393b2;background:transparent;font-weight:500}
 #home:hover{background:#26365a}
 .sample{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 18px 14px}.sample code{font-size:13px;color:var(--ink)}
+[hidden]{display:none}
+#leafStats{background:var(--paper);border-radius:9px;padding:12px;color:var(--muted);font-size:13px}
+#leafStats .row{justify-content:space-between;color:var(--ink);font-size:14px;margin-bottom:4px}
+#leafStats b{color:var(--blue)}
+@media(max-width:1080px){.methods{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:980px){main{padding:0 18px 18px}.toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:1.3fr 1fr;align-items:start}.stats{border-top:none}.explanation{grid-row:1/3}}
 @media(max-width:610px){main{padding:0 12px 12px}header .eyebrow{font-size:10px;letter-spacing:1.2px;gap:8px}header .eyebrow:before{width:20px}.toolbar{grid-template-columns:1fr 1fr;padding:13px;gap:10px}.side{display:flex;align-items:stretch}.methods{grid-template-columns:1fr}.playback{flex-wrap:wrap;padding:12px}.playback input{order:5;flex-basis:70%}.counter{margin-left:auto}.legend{gap:9px}.top{padding:12px 14px}.compare{padding:14px}.canvas{min-height:260px}header{flex-wrap:wrap;gap:14px;margin:0 0 14px;padding:18px 0}.method{min-height:74px}.sample{padding-inline:13px}}
 </style>
@@ -66,8 +71,9 @@ svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;strok
 <div class="toolbar">
 <label>Diccionario<select id="example"></select></label>
 <label>Consulta<select id="query"></select></label>
-<label>Método<select id="method"><option value="fqt">FQT · Pivote por nivel</option><option value="bkt">BKT · Pivote por nodo</option><option value="scan">Barrido exhaustivo</option></select></label>
-<label>Hoja<select id="bucket"><option>1</option><option>2</option><option>4</option></select></label>
+<label>Método<select id="method"><option value="fhfqt">FHFQT · Altura fija</option><option value="fqt">FQT · Pivote por nivel</option><option value="bkt">BKT · Pivote por nodo</option><option value="scan">Barrido exhaustivo</option></select></label>
+<label id="heightField">Altura<select id="height"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+<label id="bucketField" hidden>Hoja<select id="bucket"><option>1</option><option>2</option><option>4</option></select></label>
 <label>Búsqueda<select id="mode"><option value="r">Por radio</option><option value="k">k vecinos</option></select></label>
 <label><span id="limitLabel">Radio</span><select id="limit"></select></label>
 </div>
@@ -93,6 +99,7 @@ svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;strok
 <h2 id="reason"></h2><p id="detail"></p><div id="formula"></div>
 </div>
 <div class="stats"><div><b id="evaluations"></b>Distancias</div><div><b id="reuse"></b>Reusos</div><div><b id="pruned"></b>Podas</div></div>
+<div id="leafStats"><div class="row">Candidatos en hojas <b id="checked"></b></div><span id="policy"></span></div>
 <div><h3 id="resultTitle"></h3><div class="tags" id="hits"></div></div>
 </aside>
 </div>
@@ -102,7 +109,8 @@ svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;strok
 <div class="methods" id="compare"></div>
 </section>
 <details><summary>Cómo leer el recorrido y los contadores</summary>
-<p>Los números sobre las aristas indican la distancia de las palabras de esa rama al pivote. Las hojas del FQT guardan las palabras. La capacidad «Hoja» cuenta cadenas distintas. Dos nodos internos del mismo nivel usan la distancia al mismo pivote.</p>
+<p>Los números sobre las aristas indican la distancia de las palabras de esa rama al pivote. En el FQT y el FHFQT, cada nivel comparte un pivote y las palabras se recuperan en las hojas.</p>
+<p>En el FQT, «Hoja» limita las cadenas distintas por hoja. En el FHFQT, «Altura» fija el número de pivotes de cada ruta. Todas las hojas llegan a ese nivel. Los candidatos son las cadenas distintas comprobadas en las hojas, incluidas las que ya estaban en caché.</p>
 <p>El motor mide inserciones, borrados y sustituciones con costo uno. Una cota mayor que el radio descarta toda la rama. En k vecinos, el radio se vuelve finito al reunir k candidatos y puede disminuir. Los empates se resuelven por orden de entrada.</p>
 <p>«Reusos» suma las lecturas de una distancia ya calculada, tanto en nodos internos como en hojas. El informe experimental cuenta solo las reutilizaciones entre nodos internos. «Podas» cuenta ramas descartadas. Las barras comparan cálculos de distancia, sin incluir la construcción del índice ni el tiempo de ejecución.</p>
 <p>Los ejemplos contienen recorridos precalculados en Rust. Selecciona una tarjeta para cambiar de método, pulsa un nodo para saltar a su paso o usa las flechas izquierda y derecha.</p>
@@ -113,7 +121,7 @@ svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;strok
 "use strict";
 const $=id=>document.getElementById(id), data=JSON.parse($("data").textContent);
 const calc=new Set(["Scan","Bkt","Pivot","Leaf"]), cached=new Set(["CachedPivot","CachedLeaf"]);
-const names={fqt:"FQT",bkt:"BKT",scan:"Barrido"};
+const names={fhfqt:"FHFQT",fqt:"FQT",bkt:"BKT",scan:"Barrido"};
 let corpus, key, method, steps, nodes, index=0, timer, layout;
 const label=id=>corpus.palabras[id-1];
 const escapeHTML=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -137,15 +145,30 @@ function updateLimit(){
   update();
 }
 function reset(){
-  $("example").value="0";$("method").value="fqt";$("mode").value="r";$("bucket").value="1";updateExample();
+  $("example").value="0";$("method").value="fhfqt";$("height").value="2";$("mode").value="r";$("bucket").value="1";updateExample();
 }
-function series(name){return corpus.metodos[name==="fqt"?name+$("bucket").value:name]}
+function series(name){
+  const suffix=name==="fqt"?$("bucket").value:name==="fhfqt"?$("height").value:"";
+  return corpus.metodos[name+suffix];
+}
+function methodName(name){
+  if(name==="fhfqt")return "FHFQT · Altura "+$("height").value;
+  if(name==="fqt")return "FQT · Hoja "+$("bucket").value;
+  return names[name];
+}
 function update(){
   method=$("method").value;
+  const fixed=method==="fhfqt";
+  $("heightField").hidden=!fixed;
+  $("bucketField").hidden=fixed;
   $("bucket").disabled=method!=="fqt";
+  $("leafStats").hidden=!fixed && method!=="fqt";
+  $("policy").textContent=fixed
+    ?"Todas las hojas están en el nivel "+$("height").value+", incluso las de una sola palabra."
+    :"Cada hoja admite hasta "+$("bucket").value+($("bucket").value==="1"?" palabra distinta.":" palabras distintas.");
   key=$("query").value+"-"+$("mode").value+$("limit").value;
   steps=series(method)[key]; nodes=series(method).node;
-  $("treeTitle").textContent=names[method]+" · Buscar «"+corpus.consultas[+$("query").value]+"»";
+  $("treeTitle").textContent=methodName(method)+" · Buscar «"+corpus.consultas[+$("query").value]+"»";
   $("seek").max=steps.length-1;
   layout=positionNodes();compare();jump(0);
 }
@@ -154,13 +177,13 @@ function counts(events){
 }
 function compare(){
   const hits=steps.at(-1)[5];
-  $("summary").textContent="Los tres métodos coinciden. "+(hits.length? "Resultado final · "+hits.map(([id,d])=>label(id)+" ("+d+")").join(", "):"No hay coincidencias.");
+  $("summary").textContent="Los cuatro métodos coinciden. "+(hits.length? "Resultado final · "+hits.map(([id,d])=>label(id)+" ("+d+")").join(", "):"No hay coincidencias.");
   $("compare").replaceChildren();
-  for(const name of ["scan","bkt","fqt"]){
+  for(const name of ["scan","bkt","fqt","fhfqt"]){
     const [n,reuse,prune]=counts(series(name)[key]);
     const button=document.createElement("button");
     button.className="method";button.setAttribute("aria-pressed",String(name===method));
-    button.innerHTML='<span class="row"><b>'+names[name]+(name==="fqt"?" · Hoja "+$("bucket").value:"")+'</b><span>'+n+' de '+corpus.palabras.length+'</span></span><div class="track"><div style="width:'+100*n/corpus.palabras.length+'%"></div></div><span class="quiet">Distancias '+n+' · Reusos '+reuse+' · Podas '+prune+'</span>';
+    button.innerHTML='<span class="row"><b>'+methodName(name)+'</b><span>'+n+' de '+corpus.palabras.length+'</span></span><div class="track"><div style="width:'+100*n/corpus.palabras.length+'%"></div></div><span class="quiet">Distancias '+n+' · Reusos '+reuse+' · Podas '+prune+'</span>';
     button.onclick=()=>{$("method").value=name;update()};$("compare").append(button);
   }
 }
@@ -224,16 +247,19 @@ function draw(events){
     boxes+='</g>';
   }
   svg.innerHTML=lines+edges+boxes;
-  // En pantallas estrechas, desplazar solo el diagrama para mostrar el paso activo.
+  centerStep();
+  svg.querySelectorAll("[data-step]").forEach(g=>{
+    g.onclick=()=>jump(+g.dataset.step);
+    g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();g.onclick()}};
+  });
+}
+function centerStep(){
+  const svg=$("tree"), {loc,width}=layout, current=steps[index][0];
   const canvas=svg.parentElement, scale=svg.clientWidth/width;
   const center=loc[current].x*scale, margin=60*scale;
   if(center-margin<canvas.scrollLeft || center+margin>canvas.scrollLeft+canvas.clientWidth){
     canvas.scrollLeft=center-canvas.clientWidth/2;
   }
-  svg.querySelectorAll("[data-step]").forEach(g=>{
-    g.onclick=()=>jump(+g.dataset.step);
-    g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();g.onclick()}};
-  });
 }
 function render(){
   const events=steps.slice(0,index+1);
@@ -245,6 +271,8 @@ function render(){
   $("step").textContent=(index+1)+" / "+steps.length;
   $("radius").textContent=($("mode").value==="k"?"k = "+$("limit").value+" · Radio actual ":"Radio ")+radius;
   $("evaluations").textContent=n;$("reuse").textContent=reuse;$("pruned").textContent=pruned;
+  const checked=events.filter(e=>e[1]==="Leaf" || e[1]==="CachedLeaf").length;
+  $("checked").textContent=checked+" de "+corpus.palabras.length;
   $("stage").textContent="Paso "+(index+1)+" de "+steps.length+(last?" · Fin":"");
   let reason,detail,formula="d("+q+", "+word+") = "+d;
   const retained=hits.some(h=>h[0]===id);
@@ -274,7 +302,7 @@ function render(){
   draw(events);
 }
 $("home").onclick=reset;$("example").onchange=updateExample;$("mode").onchange=updateLimit;
-for(const id of ["method","query","bucket","limit"])$(id).onchange=update;
+for(const id of ["method","query","bucket","height","limit"])$(id).onchange=update;
 $("seek").oninput=e=>jump(+e.target.value);$("first").onclick=()=>jump(0);$("last").onclick=()=>jump(steps.length-1);
 $("prev").onclick=()=>jump(index-1);$("next").onclick=()=>jump(index+1);
 $("play").onclick=()=>{
@@ -289,6 +317,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="ArrowLeft")jump(index-1);
 });
 options("example",data.map(d=>d.nombre));reset();
+window.addEventListener("resize",centerStep);
 </script>
 </body>
 </html>
