@@ -43,6 +43,16 @@ class Busqueda(unittest.TestCase):
         self.path.write_text("casa\ncasas\ncosa\nperro\n", encoding="utf-8")
         self.buscar = lambda modo, n, qs: buscar(MOTOR, self.path, modo, n, qs)
 
+    def test_piloto_excluye_calentamiento_y_comprueba_ambos_modos(self):
+        from laboratorio.experimento_corpus import comparar, REPETICIONES
+
+        for modo, valor in (("knn", 2), ("radio", 1)):
+            ref, arbol = comparar(MOTOR, self.path, ["casa", "csa"], modo, valor, modo == "knn", n=4)
+            self.assertEqual(len(ref), 2 * REPETICIONES)
+            self.assertEqual([r.vecinos for r in ref], [r.vecinos for r in arbol])
+            with self.assertRaises(ValueError):
+                comparar(MOTOR, self.path, ["casa", "cosa"], modo, valor, False, n=4)
+
     def test_radio_y_vecinos_con_empate(self):
         from laboratorio.buscar import Vecino
 

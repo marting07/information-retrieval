@@ -108,6 +108,21 @@ printf 'palo\n' | ./target/debug/proximidad --permutantes 3 5 knn 3 ejemplos/ani
 El [informe de la fase 3](docs/fase3/informe.md) compara recall@5, número de
 distancias, latencia y memoria con distintos presupuestos.
 
+## Fase 3b.1 · Un millón de palabras por idioma
+
+El [primer estudio bilingüe](docs/fase3b1/README.md) compara el árbol BK y el
+barrido con listas de frecuencia de subtítulos en español e inglés. Consulta
+[los resultados agregados](docs/fase3b1/informe.md) sin descargar los corpus.
+
+Para reproducirlo, selecciona una carpeta fuera del repositorio. Solo el comando
+con `--descargar` necesita red. La preparación usa Python 3.11 como referencia.
+
+```sh
+cargo build --release --locked --offline
+python3 -B -m laboratorio.corpus ../corpus-3b --descargar
+python3 -B -m laboratorio.experimento_corpus ./target/release/proximidad ../corpus-3b results/fase3b1
+```
+
 ## Verificación local
 
 ```sh
@@ -118,8 +133,12 @@ cargo build --locked --offline
 python3 -B -m unittest discover -s tests -v
 ```
 
-Para probar el lector de Python sin el motor, usa
-`python3 -B -m unittest discover -s tests -p test_csv.py -v`.
+Para probar el lector y la preparación de datos sin el motor ni acceso a la red, usa
+
+```sh
+python3 -B -m unittest discover -s tests -p test_csv.py -v
+python3 -B -m unittest discover -s tests -p test_corpus.py -v
+```
 
 Lee la [guía de contribución](AGENTS.md) y la [política de seguridad](SECURITY.md)
 antes de preparar una entrega.
