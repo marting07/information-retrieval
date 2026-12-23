@@ -10,6 +10,10 @@ pub struct NodeView {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Action {
+    Anchor,
+    Rank,
+    Verify,
+    CachedCandidate,
     Scan,
     Bkt,
     Pivot,
@@ -22,9 +26,9 @@ pub enum Action {
 pub struct Step {
     pub node: usize,
     pub action: Action,
-    /// Línea del objeto o cero al podar.
+    /// Línea del objeto o cero al podar o comparar permutaciones.
     pub id: usize,
-    /// Distancia calculada o reutilizada. Para una poda indica la cota.
+    /// Distancia calculada o reutilizada. Para una poda indica la cota. Para Rank indica el número de filas.
     pub value: usize,
     pub radius: usize,
     pub hits: Vec<Hit>,

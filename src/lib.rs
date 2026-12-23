@@ -1,12 +1,14 @@
-//! Búsqueda exacta por recorrido exhaustivo, BKT, FQT y FHFQT. Los identificadores comienzan en 1.
+//! Búsqueda exacta y aproximada por proximidad en texto. Los identificadores comienzan en 1.
 #![forbid(unsafe_code)]
 
 pub mod trace;
 use trace::{Action, Step};
 mod bkt;
 mod fqt;
+mod permutants;
 pub use bkt::{BkResults, BkTree};
 pub use fqt::{FqResults, FqTree};
+pub use permutants::{PermutationIndex, PermutationResults, PermutationTrace};
 
 /// Distancia de edición con costo unitario sobre valores escalares Unicode.
 pub fn levenshtein(a: &str, b: &str) -> usize {
@@ -64,6 +66,14 @@ impl Dictionary {
         Self {
             words: text.lines().map(|s| s.chars().collect()).collect(),
         }
+    }
+
+    pub fn len(&self) -> usize {
+        self.words.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.words.is_empty()
     }
 
     pub fn word(&self, id: usize) -> Option<String> {

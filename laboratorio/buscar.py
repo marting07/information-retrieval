@@ -1,4 +1,4 @@
-"""Cliente de búsqueda exacta. La entrada contiene una consulta UTF-8 por línea."""
+"""Cliente de búsqueda exacta y aproximada. La entrada contiene una consulta UTF-8 por línea."""
 
 import argparse
 import csv
@@ -14,6 +14,23 @@ EXTRA_FQT = (
     "build_ns,build_evaluations,nodes,index_bytes,levels,pruned_branches,"
     "pivot_evaluations,pivot_reuses,leaf_evaluations,leaf_reuses"
 ).split(",")
+
+
+EXTRA_PERM = (
+    "build_ns,build_evaluations,index_bytes,permutants,rank_comparisons,"
+    "candidates,candidate_reuses"
+).split(",")
+
+
+@dataclass(frozen=True)
+class MedidasPermutantes:
+    construccion_ns: int
+    distancias_construccion: int
+    bytes_indice: int
+    referencias: int
+    comparaciones: int
+    candidatos: int
+    reusos: int
 
 
 @dataclass(frozen=True)
@@ -59,17 +76,19 @@ class Respuesta:
     carga_ns: int
     bkt: MedidasBKT | None = None
     fqt: MedidasFQT | None = None
+    permutantes: MedidasPermutantes | None = None
 
 
-def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False) -> list[Respuesta]:
+def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False,
+         permutantes: bool = False) -> list[Respuesta]:
     filas = csv.reader(io.StringIO(texto, newline=""), strict=True)
-    if bkt and fqt:
+    if sum((bkt, fqt, permutantes)) > 1:
         raise ValueError("Elige un único índice")
-    cabecera = CABECERA + (EXTRA_BKT if bkt else EXTRA_FQT if fqt else [])
+    cabecera = CABECERA + (EXTRA_BKT if bkt else EXTRA_FQT if fqt else EXTRA_PERM if permutantes else [])
     if next(filas, None) != cabecera:
         raise ValueError("Cabecera de búsqueda inesperada")
     lotes: list[list[Vecino]] = []
-    medidas: list[tuple[int, int, int, MedidasBKT | None, MedidasFQT | None]] = []
+    medidas = []
     for fila in filas:
         if len(fila) != len(cabecera):
             raise ValueError("Número de columnas inesperado")
@@ -79,8 +98,16 @@ def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False) -> 
         if fijo and (fijo.evaluaciones_pivote > fijo.niveles or
                      fijo.evaluaciones_pivote + fijo.evaluaciones_hoja != int(conteo)):
             raise ValueError("Conteo de distancias del FQT inconsistente")
+        perm = MedidasPermutantes(*map(int, extra)) if permutantes else None
+        if perm and not (
+            0 <= perm.reusos <= min(perm.referencias, perm.candidatos)
+            and max(perm.referencias, perm.candidatos) <= perm.comparaciones
+            and perm.distancias_construccion == perm.referencias * perm.comparaciones
+            and perm.referencias + perm.candidatos - perm.reusos == int(conteo) <= perm.comparaciones
+        ):
+            raise ValueError("Conteo de permutantes inconsistente")
         consulta, rango = int(q), int(pos)
-        valores = int(tiempo), int(conteo), int(carga), indice, fijo
+        valores = int(tiempo), int(conteo), int(carga), indice, fijo, perm
         if consulta == len(lotes) + 1:
             lotes.append([])
             medidas.append(valores)
@@ -98,16 +125,21 @@ def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False) -> 
 
 def buscar(motor: Path, diccionario: Path, modo: str, valor: int,
            consultas: list[str], *, bkt: bool = False, fqt: int | None = None,
-           fhfqt: int | None = None) -> list[Respuesta]:
+           fhfqt: int | None = None, permutantes: tuple[int, int] | None = None) -> list[Respuesta]:
     if modo not in ("radio", "knn") or valor < 0 or (modo == "knn" and valor == 0):
         raise ValueError("Se requiere radio ≥ 0 o k ≥ 1")
     if any("\n" in q or q.endswith("\r") for q in consultas):
         raise ValueError("Cada consulta debe ocupar una línea")
     entrada = "".join(q + "\n" for q in consultas).encode("utf-8")
     opciones = ["--bkt"] if bkt else []
-    if sum((bkt, fqt is not None, fhfqt is not None)) > 1:
+    if sum((bkt, fqt is not None, fhfqt is not None, permutantes is not None)) > 1:
         raise ValueError("Elige un único índice")
-    if fhfqt is not None:
+    if permutantes is not None:
+        p, b = permutantes
+        if p <= 0 or b <= 0:
+            raise ValueError("Se requieren cantidades positivas de permutantes y candidatos")
+        opciones = ["--permutantes", str(p), str(b)]
+    elif fhfqt is not None:
         if fhfqt < 0:
             raise ValueError("El FHFQT requiere altura no negativa")
         opciones = ["--fhfqt", str(fhfqt)]
@@ -119,7 +151,8 @@ def buscar(motor: Path, diccionario: Path, modo: str, valor: int,
         [str(motor.resolve()), *opciones, modo, str(valor), str(diccionario)],
         input=entrada, capture_output=True, check=True,
     )
-    return leer(proceso.stdout.decode("utf-8"), len(consultas), bkt=bkt, fqt=fqt is not None or fhfqt is not None)
+    return leer(proceso.stdout.decode("utf-8"), len(consultas), bkt=bkt,
+                fqt=fqt is not None or fhfqt is not None, permutantes=permutantes is not None)
 
 
 def main() -> None:
@@ -131,6 +164,8 @@ def main() -> None:
     metodos = parser.add_mutually_exclusive_group()
     metodos.add_argument("--fqt", type=int, metavar="CAPACIDAD", help="Cadenas distintas por hoja del FQT")
     metodos.add_argument("--fhfqt", type=int, metavar="ALTURA", help="Niveles de pivotes del FHFQT")
+    metodos.add_argument("--permutantes", type=int, nargs=2, metavar=("P", "B"),
+                         help="Búsqueda aproximada con P referencias y hasta B candidatos")
     metodos.add_argument("--bkt", action="store_true", help="Construir un árbol BK por lote")
     args = parser.parse_args()
     try:
@@ -142,11 +177,18 @@ def main() -> None:
                 for linea in sys.stdin.buffer
             ]
         resultados = buscar(args.motor, args.diccionario, args.modo, args.valor,
-                            consultas, bkt=args.bkt, fqt=args.fqt, fhfqt=args.fhfqt)
+                            consultas, bkt=args.bkt, fqt=args.fqt, fhfqt=args.fhfqt,
+                            permutantes=tuple(args.permutantes) if args.permutantes else None)
     except (ValueError, EOFError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
     for i, respuesta in enumerate(resultados, 1):
         print(f"Consulta {i} · {respuesta.evaluaciones} distancias · {respuesta.tiempo_ns} ns")
+        if respuesta.permutantes is not None:
+            m = respuesta.permutantes
+            print(f"  Permutantes · {m.referencias} referencias · {m.comparaciones} comparaciones · "
+                  f"{m.candidatos} candidatos · Reusos {m.reusos}")
+            if m.candidatos < m.comparaciones:
+                print("  Búsqueda aproximada · Pueden faltar vecinos.")
         if respuesta.bkt is not None:
             indice = respuesta.bkt
             print(f"  BKT · {indice.nodos} nodos · {indice.ramas_podadas} ramas podadas")
