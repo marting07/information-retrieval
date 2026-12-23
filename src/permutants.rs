@@ -1,0 +1,197 @@
+//! Búsqueda por permutaciones. La diferencia de posiciones solo selecciona
+//! candidatos. Las distancias de salida siempre son distancias de Levenshtein.
+use super::{Candidates, Dictionary, Hit, Results, Search, distance};
+use crate::trace::{Action, Step, capture};
+use std::collections::HashSet;
+use std::mem::size_of;
+use std::num::NonZeroUsize;
+
+pub struct PermutationIndex<'a> {
+    dictionary: &'a Dictionary,
+    // Identificadores de línea (desde 1) de las referencias en orden de selección.
+    anchors: Vec<usize>,
+    // Para cada línea, índice de su referencia o usize::MAX si no es referencia.
+    slots: Vec<usize>,
+    // Una fila por línea, una columna por referencia. Posiciones desde cero.
+    ranks: Vec<usize>,
+}
+
+#[derive(Debug)]
+pub struct PermutationResults {
+    pub results: Results,
+    pub candidates: usize,
+    pub reuses: usize,
+}
+
+#[derive(Default)]
+pub struct PermutationTrace {
+    pub steps: Vec<Step>,
+    pub query_ranks: Vec<usize>,
+    /// Pares (identificador de línea, suma de diferencias de posición).
+    pub scores: Vec<(usize, usize)>,
+}
+
+// El mismo montículo manual ordena referencias, candidatos y vecinos.
+// El id de referencia desempata porque se seleccionan en orden de línea.
+fn positions(distances: &[usize], out: &mut [usize]) {
+    let mut order = Candidates::new(Search::Radius(usize::MAX));
+    for (i, &distance) in distances.iter().enumerate() {
+        order.offer(Hit { distance, id: i });
+    }
+    for (position, hit) in order.finish(0).hits.iter().enumerate() {
+        out[hit.id] = position;
+    }
+}
+
+fn footrule(a: &[usize], b: &[usize]) -> usize {
+    a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).sum()
+}
+
+impl<'a> PermutationIndex<'a> {
+    /// Usa las primeras P cadenas distintas. Cada línea conserva su propia fila.
+    pub fn new(dictionary: &'a Dictionary, count: NonZeroUsize) -> Result<Self, &'static str> {
+        let words = &dictionary.words;
+        let mut seen = HashSet::new();
+        let mut anchors = Vec::new();
+        let mut slots = vec![usize::MAX; words.len()];
+        for (i, word) in words.iter().enumerate() {
+            if seen.insert(word.as_slice()) {
+                slots[i] = anchors.len();
+                anchors.push(i + 1);
+                if anchors.len() == count.get() {
+                    break;
+                }
+            }
+        }
+        if !words.is_empty() && anchors.len() != count.get() {
+            return Err("Se requieren al menos P cadenas distintas para los permutantes.");
+        }
+        let p = anchors.len();
+        let cells = words
+            .len()
+            .checked_mul(p)
+            .ok_or("Matriz de posiciones demasiado grande.")?;
+        let mut ranks = Vec::new();
+        ranks
+            .try_reserve_exact(cells)
+            .map_err(|_| "No hay memoria para la matriz de posiciones.")?;
+        ranks.resize(cells, 0);
+        let mut row = Vec::new();
+        let mut distances = vec![0; p];
+        for (i, word) in words.iter().enumerate() {
+            for (j, &id) in anchors.iter().enumerate() {
+                distances[j] = distance(word, &words[id - 1], &mut row);
+            }
+            positions(&distances, &mut ranks[i * p..(i + 1) * p]);
+        }
+        Ok(Self {
+            dictionary,
+            anchors,
+            slots,
+            ranks,
+        })
+    }
+
+    pub fn anchors(&self) -> &[usize] {
+        &self.anchors
+    }
+
+    pub fn ranks(&self, id: usize) -> Option<&[usize]> {
+        let p = self.anchors.len();
+        if id == 0 || id > self.slots.len() {
+            return None;
+        }
+        Some(&self.ranks[(id - 1) * p..id * p])
+    }
+
+    pub fn build_evaluations(&self) -> usize {
+        self.ranks.len()
+    }
+
+    pub fn allocated_bytes(&self) -> usize {
+        (self.ranks.capacity() + self.anchors.capacity() + self.slots.capacity())
+            * size_of::<usize>()
+    }
+
+    pub fn search(&self, query: &str, mode: Search, budget: NonZeroUsize) -> PermutationResults {
+        self.run(query, mode, budget, None)
+    }
+
+    /// Solo para diccionarios pequeños. Conserva los resultados de cada prefijo.
+    pub fn trace(
+        &self,
+        query: &str,
+        mode: Search,
+        budget: NonZeroUsize,
+    ) -> (PermutationResults, PermutationTrace) {
+        let mut trace = PermutationTrace::default();
+        let found = self.run(query, mode, budget, Some(&mut trace));
+        (found, trace)
+    }
+
+    fn run(
+        &self,
+        query: &str,
+        mode: Search,
+        budget: NonZeroUsize,
+        mut trace: Option<&mut PermutationTrace>,
+    ) -> PermutationResults {
+        let q: Vec<_> = query.chars().collect();
+        let mut row = Vec::new();
+        let mut neighbors = Candidates::new(mode);
+        let mut distances = Vec::with_capacity(self.anchors.len());
+        for &id in &self.anchors {
+            let d = distance(&q, &self.dictionary.words[id - 1], &mut row);
+            distances.push(d);
+            if let Some(t) = &mut trace {
+                capture(&mut t.steps, id - 1, Action::Anchor, id, d, &neighbors);
+            }
+        }
+        let mut ranks = vec![0; distances.len()];
+        positions(&distances, &mut ranks);
+        let mut shortlist = Candidates::new(Search::Nearest(budget));
+        for id in 1..=self.slots.len() {
+            // La suma es menor que P², que cabe al haber reservado N × P con P ≤ N.
+            let score = footrule(&ranks, self.ranks(id).unwrap());
+            shortlist.offer(Hit {
+                id,
+                distance: score,
+            });
+        }
+        let selected = shortlist.finish(0).hits;
+        if let Some(t) = &mut trace {
+            t.query_ranks = ranks;
+            t.scores = selected.iter().map(|hit| (hit.id, hit.distance)).collect();
+            capture(
+                &mut t.steps,
+                0,
+                Action::Rank,
+                0,
+                self.slots.len(),
+                &neighbors,
+            );
+        }
+        let mut reuses = 0;
+        for hit in &selected {
+            let id = hit.id;
+            let (d, action) = if let Some(&d) = distances.get(self.slots[id - 1]) {
+                reuses += 1;
+                (d, Action::CachedCandidate)
+            } else {
+                (
+                    distance(&q, &self.dictionary.words[id - 1], &mut row),
+                    Action::Verify,
+                )
+            };
+            neighbors.offer(Hit { id, distance: d });
+            if let Some(t) = &mut trace {
+                capture(&mut t.steps, id - 1, action, id, d, &neighbors);
+            }
+        }
+        PermutationResults {
+            results: neighbors.finish(distances.len() + selected.len() - reuses),
+            candidates: selected.len(),
+            reuses,
+        }
+    }
+}

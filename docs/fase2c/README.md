@@ -11,9 +11,9 @@ agrupa las cadenas con la misma secuencia de H distancias a los pivotes.
 
 ## Recorrido interactivo
 
-Ejecuta `python3 -B -m laboratorio.visualizar --abrir` desde la raíz. El
-ejemplo inicial usa el [diccionario](../../ejemplos/fqt.txt) **aa, ab, ac,
-bb, cc**, en ese orden. Consulta **ab** con radio 1.
+Ejecuta `python3 -B -m laboratorio.visualizar --abrir` desde la raíz. Elige
+**Pivotes compartidos** y **FHFQT**. En el [diccionario](../../ejemplos/fqt.txt)
+**aa, ab, ac, bb, cc**, consulta **ab** con radio 1 y altura 2.
 
 ![Paso 6 del FHFQT con el descarte de cc y la rama unitaria de aa](visor.png)
 

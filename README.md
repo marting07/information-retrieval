@@ -13,17 +13,17 @@ Con Rust y Python instalados como se indica abajo, ejecuta desde la raíz del re
 python3 -B -m laboratorio.visualizar --abrir
 ```
 
-![FHFQT con todas las hojas en el nivel 2 y la rama cc descartada](docs/fase2c/visor.png)
+![Orden de las referencias para palo y comparación con sus tres vecinos exactos](docs/fase3/visor.png)
 
-Pulsa **Reproducir** o usa las flechas ← y →. El ejemplo inicial busca **ab**
-con radio 1 en el FHFQT de altura 2. En el paso 6 descarta **cc**. Cambia
-**Altura** a 1 y observa cuántas palabras llegan a las hojas. Selecciona
-una tarjeta para comparar la misma consulta con el FQT, el BKT o el barrido.
+Pulsa **Reproducir** o usa las flechas ← y →. El ejemplo inicial busca los
+tres vecinos de **palo** usando permutantes. Al terminar, cambia **Candidatos**
+de 3 a 5. Observa cuándo aparece **gato** y cómo cambia el recall. Selecciona
+las tarjetas para comparar la misma consulta con el barrido, BKT, FQT y FHFQT.
 
 El archivo generado en `results/visor.html` se puede abrir sin conexión.
 Contiene recorridos de tres diccionarios sintéticos, con consultas y parámetros
-predefinidos. La [guía del visor](docs/fase2c/README.md#recorrido-interactivo)
-explica las decisiones del árbol. Para consultas libres usa la terminal.
+predefinidos. La [guía del visor](docs/fase3/README.md#recorrido-interactivo)
+explica cada paso. Para consultas libres usa la terminal.
 
 ## Fase 1 · Buscar palabras
 
@@ -93,6 +93,20 @@ printf 'ab\n' | python3 -B -m laboratorio.buscar --fhfqt 2 ./target/debug/proxim
 En radio 1, la altura 1 exige comprobar cinco candidatos y la altura 2 exige
 cuatro. Ambas devuelven **ab**, **aa**, **ac** y **bb**. El [informe de la fase
 2c](docs/fase2c/informe.md) compara candidatos, memoria y latencia.
+
+## Fase 3 · Buscar por permutaciones
+
+La opción `--permutantes P B` elige P referencias y verifica hasta B candidatos.
+En esta [búsqueda aproximada](docs/fase3/README.md) pueden faltar vecinos. Las
+distancias devueltas siempre son distancias reales de Levenshtein.
+
+```sh
+printf 'palo\n' | python3 -B -m laboratorio.buscar --permutantes 3 3 ./target/debug/proximidad ejemplos/animales.txt knn 3
+printf 'palo\n' | ./target/debug/proximidad --permutantes 3 5 knn 3 ejemplos/animales.txt
+```
+
+El [informe de la fase 3](docs/fase3/informe.md) compara recall@5, número de
+distancias, latencia y memoria con distintos presupuestos.
 
 ## Verificación local
 

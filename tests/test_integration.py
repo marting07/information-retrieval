@@ -178,13 +178,29 @@ class Explorador(unittest.TestCase):
         for ejemplo in ejemplos:
             metodos = ejemplo["metodos"]
             self.assertEqual(set(metodos), {
-                "scan", "bkt", "fqt1", "fqt2", "fqt4", "fhfqt1", "fhfqt2", "fhfqt3", "fhfqt4",
+                "perm2", "perm3", "perm4", "scan", "bkt", "fqt1", "fqt2", "fqt4", "fhfqt1", "fhfqt2", "fhfqt3", "fhfqt4",
             })
             limites = [f"r{i}" for i in range(4)]
             limites.extend(f"k{i+1}" for i in range(len(ejemplo["palabras"])))
             claves = {f"{i}-{lim}" for i in range(len(ejemplo["consultas"])) for lim in limites}
-            for series in metodos.values():
-                self.assertEqual(set(series), claves | {"node"})
+            for nombre, series in metodos.items():
+                perm = nombre.startswith("perm")
+                self.assertEqual(set(series), claves | ({"node", "order"} if perm else {"node"}))
+                if perm:
+                    p = int(nombre[-1])
+                    self.assertEqual(len(series["order"]), len(ejemplo["consultas"]))
+                    for fila in series["node"]:
+                        self.assertEqual(sorted(fila), list(range(p)))
+                    for consulta, (rangos, puntajes) in enumerate(series["order"]):
+                        esperado = sorted(
+                            ([i, sum(abs(a-b) for a, b in zip(rangos, fila, strict=True))]
+                             for i, fila in enumerate(series["node"], 1)),
+                            key=lambda par: (par[1], par[0]),
+                        )
+                        self.assertEqual(puntajes, esperado)
+                        pasos = series[f"{consulta}-k1"]
+                        self.assertEqual(pasos[p][1], "Rank")
+                        self.assertEqual([s[2] for s in pasos[p+1:]], [i for i, _ in esperado])
                 for clave in claves:
                     self.assertEqual(series[clave][-1][5], metodos["scan"][clave][-1][5])
                     for nodo, accion, _, valor, radio, _ in series[clave]:
@@ -223,3 +239,46 @@ class AlturaFija(unittest.TestCase):
         for opciones in [dict(fhfqt=-1), dict(fhfqt=0, bkt=True), dict(fhfqt=1, fqt=1)]:
             with self.assertRaises(ValueError):
                 buscar(MOTOR, ruta, "radio", 1, ["ab"], **opciones)
+
+
+class Permutantes(unittest.TestCase):
+    def test_presupuesto_con_reusos_y_perdida_de_recall(self):
+        from laboratorio.buscar import buscar
+        from laboratorio.experimento_permutantes import recall
+
+        ruta = MOTOR.parents[2] / "ejemplos/animales.txt"
+        ref, = buscar(MOTOR, ruta, "knn", 3, ["palo"])
+        for b, ids, d, proporcion in [(3, [7, 3, 5], 5, 2/3), (5, [7, 3, 1], 6, 1), (9, [7, 3, 1], 7, 1)]:
+            r, = buscar(MOTOR, ruta, "knn", 3, ["palo"], permutantes=(3, b))
+            self.assertEqual([v.id for v in r.vecinos], ids)
+            self.assertEqual((r.permutantes.comparaciones, r.evaluaciones), (7, d))
+            self.assertEqual(recall(ref.vecinos, r.vecinos), proporcion)
+        self.assertIsNone(recall((), ()))
+
+    def test_radio_duplicados_vacios_y_presupuesto_completo(self):
+        from laboratorio.buscar import buscar
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as temp:
+            ruta = Path(temp) / "palabras.txt"
+            for texto in ["", '\nñ\nñ\nniño\na,"b"\n']:
+                ruta.write_text(texto, encoding="utf-8")
+                for modo, valor in [("radio", 0), ("radio", 1), ("knn", 10)]:
+                    qs = ["ñ", "", 'a,"b"', "ausente"]
+                    ref = buscar(MOTOR, ruta, modo, valor, qs)
+                    lote = buscar(MOTOR, ruta, modo, valor, qs, permutantes=(3, 99))
+                    for r, exacto in zip(lote, ref, strict=True):
+                        self.assertEqual(r.vecinos, exacto.vecinos)
+                        self.assertEqual(r.evaluaciones, exacto.evaluaciones)
+
+    def test_argumentos_invalidos(self):
+        from laboratorio.buscar import buscar
+
+        ruta = MOTOR.parents[2] / "ejemplos/fqt.txt"
+        for flags in [("0", "1"), ("3", "0"), ("6", "1"), ("2", "-1"), ("2", "3", "--bkt")]:
+            p = subprocess.run([MOTOR, "--permutantes", *flags, "radio", "1", ruta],
+                               input=b"ab\n", capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        for otros in [dict(bkt=True), dict(fqt=1), dict(fhfqt=0)]:
+            with self.assertRaises(ValueError):
+                buscar(MOTOR, ruta, "radio", 1, ["ab"], permutantes=(2, 3), **otros)

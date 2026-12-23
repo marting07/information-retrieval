@@ -1,7 +1,7 @@
 //! Exporta solo números y etiquetas estáticas. El texto lo gestiona el visor de Python.
 #![forbid(unsafe_code)]
 use proximidad::trace::{Action, NodeView, Step};
-use proximidad::{BkTree, Dictionary, FqTree, Results, Search};
+use proximidad::{BkTree, Dictionary, FqTree, PermutationIndex, Results, Search};
 use std::io::{self, BufRead};
 use std::num::NonZeroUsize;
 
@@ -29,7 +29,12 @@ fn export(method: &str, key: &str, baseline: &Results, results: Results, steps: 
         .filter(|s| {
             matches!(
                 s.action,
-                Action::Scan | Action::Bkt | Action::Pivot | Action::Leaf
+                Action::Anchor
+                    | Action::Verify
+                    | Action::Scan
+                    | Action::Bkt
+                    | Action::Pivot
+                    | Action::Leaf
             )
         })
         .count();
@@ -54,6 +59,16 @@ fn main() -> io::Result<()> {
     assert!((1..=12).contains(&n), "El visor usa diccionarios pequeños");
     let dict = Dictionary::from_text(&text);
     let bk = BkTree::new(&dict);
+    let mut permutations = Vec::new();
+    for p in 2..=4 {
+        let index = PermutationIndex::new(&dict, NonZeroUsize::new(p).unwrap())
+            .map_err(io::Error::other)?;
+        let name = format!("perm{p}");
+        for id in 1..=n {
+            println!("{name}\tnode\t{:?}", index.ranks(id).unwrap());
+        }
+        permutations.push((name, index));
+    }
     let mut fixed = [1, 2, 4]
         .map(|capacity| {
             (
@@ -93,6 +108,22 @@ fn main() -> io::Result<()> {
             }))
         {
             let baseline = dict.search(&q, mode);
+            // Un prefijo de B verificaciones equivale a ejecutar el motor con
+            // presupuesto B. Comprobar cada presupuesto antes de empaquetar.
+            for (name, index) in &permutations {
+                let p = index.anchors().len();
+                let (found, trace) = index.trace(&q, mode, NonZeroUsize::new(n).unwrap());
+                for b in 1..=n {
+                    let check = index.search(&q, mode, NonZeroUsize::new(b).unwrap());
+                    assert_eq!(check.results.hits, trace.steps[p + b].hits);
+                    assert_eq!(check.results.evaluations, p + b - check.reuses);
+                }
+                if matches!(mode, Search::Radius(0)) {
+                    let scores: Vec<_> = trace.scores.iter().map(|&(id, s)| [id, s]).collect();
+                    println!("{name}\torder\t[{:?},{scores:?}]", trace.query_ranks);
+                }
+                export(name, &key, &baseline, found.results, trace.steps);
+            }
             let (scan, steps) = dict.trace(&q, mode);
             export("scan", &key, &baseline, scan, steps);
             let (found, steps) = bk.trace(&q, mode);

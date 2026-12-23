@@ -1,7 +1,7 @@
-//! Búsqueda exhaustiva, BKT, FQT o FHFQT por líneas UTF-8 y demostración del transporte.
+//! Búsqueda exacta o aproximada por líneas UTF-8 y demostración del transporte.
 #![forbid(unsafe_code)]
 
-use proximidad::{BkTree, Dictionary, FqTree, Search};
+use proximidad::{BkTree, Dictionary, FqTree, PermutationIndex, Search};
 use std::env;
 use std::io::{self, BufRead, Write};
 use std::num::NonZeroUsize;
@@ -35,12 +35,14 @@ enum Method {
     Bkt,
     Fqt(NonZeroUsize),
     Fhfqt(usize),
+    Perm(NonZeroUsize, NonZeroUsize),
 }
 
 enum Index<'a> {
     Scan,
     Bkt(BkTree<'a>),
     Fqt(FqTree<'a>),
+    Perm(PermutationIndex<'a>, NonZeroUsize),
 }
 
 fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> io::Result<()> {
@@ -49,6 +51,11 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
     let load_ns = start.elapsed().as_nanos();
     let start = Instant::now();
     let index = match method {
+        Method::Perm(count, budget) => Index::Perm(
+            PermutationIndex::new(&dictionary, count)
+                .map_err(|msg| io::Error::new(io::ErrorKind::InvalidInput, msg))?,
+            budget,
+        ),
         Method::Scan => Index::Scan,
         Method::Bkt => Index::Bkt(BkTree::new(&dictionary)),
         Method::Fhfqt(height) => Index::Fqt(
@@ -59,6 +66,16 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
     };
     let build_ns = start.elapsed().as_nanos();
     let (extra, index_stats) = match &index {
+        Index::Perm(t, _) => (
+            ",build_ns,build_evaluations,index_bytes,permutants,rank_comparisons,candidates,candidate_reuses",
+            format!(
+                ",{build_ns},{},{},{},{}",
+                t.build_evaluations(),
+                t.allocated_bytes(),
+                t.anchors().len(),
+                dictionary.len()
+            ),
+        ),
         Index::Scan => ("", String::new()),
         Index::Bkt(t) => (
             ",build_ns,build_evaluations,nodes,index_bytes,pruned_branches",
@@ -98,6 +115,14 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
                 start.elapsed().as_nanos(),
                 String::new(),
             ),
+            Index::Perm(index, budget) => {
+                let found = index.search(&query, mode, *budget);
+                (
+                    found.results,
+                    start.elapsed().as_nanos(),
+                    format!("{index_stats},{},{}", found.candidates, found.reuses),
+                )
+            }
             Index::Bkt(tree) => {
                 let found = tree.search(&query, mode);
                 (
@@ -161,6 +186,13 @@ fn main() -> ExitCode {
             };
             (Method::Fhfqt(height), tail)
         }
+        [flag, count, budget, tail @ ..] if flag == "--permutantes" => {
+            let (Ok(p), Ok(b)) = (count.parse(), budget.parse()) else {
+                eprintln!("Se requieren cantidades positivas de permutantes y candidatos.");
+                return ExitCode::from(2);
+            };
+            (Method::Perm(p, b), tail)
+        }
         _ => (Method::Scan, args.as_slice()),
     };
     let result = match rest {
@@ -186,7 +218,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--bkt | --fqt CAPACIDAD | --fhfqt ALTURA] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --permutantes P B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }

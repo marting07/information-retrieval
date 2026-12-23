@@ -7,13 +7,14 @@ artículos de Edgar Chávez y sus colaboradores.
 
 **Estado actual.** Las fases [0](https://github.com/marting07/information-retrieval/pull/1),
 [1](https://github.com/marting07/information-retrieval/pull/2),
-[2a](https://github.com/marting07/information-retrieval/pull/3) y
-[2b](https://github.com/marting07/information-retrieval/pull/4) ya se integraron
-en la rama principal. La [fase 2c](docs/fase2c/README.md) estudia el FHFQT
-de altura fija. El [informe](docs/fase2c/informe.md) compara cuatro alturas
-con el [FQT](docs/fase2b/README.md) y el barrido. El [explorador visual](README.md#explorador-visual)
-permite comparar estos recorridos y el [BKT](docs/fase2a/README.md).
-La fase 3 estudiará los permutantes.
+[2a](https://github.com/marting07/information-retrieval/pull/3),
+[2b](https://github.com/marting07/information-retrieval/pull/4) y
+[2c](https://github.com/marting07/information-retrieval/pull/5) ya se integraron
+en la rama principal. La [fase 3](docs/fase3/README.md) estudia la búsqueda
+aproximada con permutantes. El [informe](docs/fase3/informe.md) mide recall@5
+frente al costo. El [explorador](README.md#explorador-visual) permite cambiar
+las referencias y los candidatos y comparar el resultado con los índices
+exactos. La fase 4a abordará la recuperación léxica de documentos.
 
 ## Palabras
 
@@ -35,7 +36,7 @@ Lecturas de referencia para las fases 1 a 3:
 
 - Chávez, Navarro, Baeza-Yates y Marroquín, [Searching in Metric Spaces](https://dsl.cds.iisc.ac.in/~course/TIDS/papers/metric.pdf).
 - Chávez, Marroquín y Navarro, [Overcoming the Curse of Dimensionality](https://users.dcc.uchile.cl/~gnavarro/ps/cbmi99.pdf).
-- Chávez, Figueroa y Navarro, [Effective Proximity Retrieval by Ordering Permutations](https://users.dcc.uchile.cl/~gnavarro/ps/tpami07.pdf#page=1).
+- Chávez, Figueroa y Navarro, [Effective Proximity Retrieval by Ordering Permutations](https://pubmed.ncbi.nlm.nih.gov/18617721/).
 
 ## Documentos
 
