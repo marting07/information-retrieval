@@ -123,6 +123,23 @@ python3 -B -m laboratorio.corpus ../corpus-3b --descargar
 python3 -B -m laboratorio.experimento_corpus ./target/release/proximidad ../corpus-3b results/fase3b1
 ```
 
+## Fase 3b.2 · Escalabilidad y reanudación
+
+El [estudio de escalabilidad](docs/fase3b2/README.md) compara barrido y BKT con
+los corpus de la fase anterior. Para empezar con dos bloques y consultar el avance
+sin medir de nuevo, ejecuta
+
+```sh
+python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/completo.sqlite --limite 2
+python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/completo.sqlite --estado --informe results/escala
+```
+
+Repite la primera orden para continuar. Cada límite cuenta bloques nuevos.
+Sin límite, el proceso recorre todo lo pendiente y puede tardar horas.
+Abre `results/escala/escala.html` para ver las series terminadas. El primer
+punto del perfil completo aparece al confirmar diez bloques. También hay un
+[piloto independiente de los siete tamaños](docs/fase3b2/piloto.md).
+
 ## Verificación local
 
 ```sh
@@ -138,6 +155,7 @@ Para probar el lector y la preparación de datos sin el motor ni acceso a la red
 ```sh
 python3 -B -m unittest discover -s tests -p test_csv.py -v
 python3 -B -m unittest discover -s tests -p test_corpus.py -v
+python3 -B -m unittest discover -s tests -p test_escala.py -v
 ```
 
 Lee la [guía de contribución](AGENTS.md) y la [política de seguridad](SECURITY.md)
