@@ -13,8 +13,8 @@ con el [BKT](../fase2a/README.md) y el [barrido](../fase1/README.md).
 ## Recorrido interactivo
 
 Genera el [explorador](../../README.md#explorador-visual) con
-`python3 -B -m laboratorio.visualizar --abrir`. Selecciona **FQT** y
-**Hoja 1** para seguir el ejemplo resuelto de esta página. Pulsa un nodo para ir a su primera
+`python3 -B -m laboratorio.visualizar --abrir`. Selecciona **Pivotes
+compartidos**, **FQT** y **Hoja 1**. Busca **ab** con radio 1. Pulsa un nodo para ir a su primera
 intervención o mueve el control de pasos para avanzar y retroceder.
 
 1. Sigue las dos ramas que tienen **ab** como pivote. En el paso 2 calculamos

@@ -16,8 +16,12 @@ de línea, la distancia o cota, el radio vigente y los vecinos ordenados de
 cada paso. El ejemplo limita el diccionario a doce entradas porque conserva
 una copia de los vecinos por paso. La búsqueda habitual omite esas copias.
 
-Antes de exportar, Rust comprueba el resultado de cada recorrido contra
-el barrido. Python inserta los datos en una [plantilla](../laboratorio/visor.html)
+Antes de exportar, Rust contrasta los recorridos exactos y el de permutantes
+con presupuesto completo con el barrido. Para permutantes registra una traza
+completa por consulta, modo y número de referencias. Cada prefijo de B
+verificaciones se comprueba contra una consulta independiente con presupuesto
+B. El visor corta la traza en ese paso y compara sus identificadores con
+los del barrido. Python inserta los datos en una [plantilla](../laboratorio/visor.html)
 con SVG y JavaScript para reproducir la secuencia en el navegador. El HTML
 funciona sin servidor ni recursos externos. El conjunto de consultas es fijo
 y el archivo contiene las palabras completas de los ejemplos sintéticos.
@@ -116,7 +120,7 @@ rango cero cuando no hay vecinos.
 Usa `--fhfqt H` o `buscar(..., fhfqt=H)`. La [altura](fase2c/README.md)
 es un entero no negativo. Con U cadenas distintas y U > 0 se exige H ≤ U.
 Una altura fuera de ese intervalo produce código 2 en el ejecutable. Con
-un diccionario vacío se devuelven cero nodos y niveles. Las tres opciones
+un diccionario vacío se devuelven cero nodos y niveles. Las opciones
 de índice son mutuamente excluyentes.
 
 El constructor Rust `FqTree::fixed_height` comparte con el FQT la agrupación,
@@ -126,6 +130,37 @@ Su propiedad `candidatos_hoja` suma `leaf_evaluations` y `leaf_reuses`.
 Cada cadena distinta en una hoja visitada cuenta una vez, aunque tenga
 varios identificadores o quede fuera de la respuesta. Los pivotes consultados
 cuya hoja se descarte quedan fuera de este conteo.
+
+## Índice opcional de la fase 3
+
+Usa `--permutantes P B` o `buscar(..., permutantes=(P, B))`. Se requieren
+dos enteros positivos. P es el número de referencias y B el máximo de líneas
+que se verifican. En un diccionario no vacío P debe caber en el conjunto
+de cadenas distintas. El ejecutable devuelve código 2 si los parámetros
+son inválidos. En el diccionario vacío se construye un índice sin referencias.
+Una búsqueda por radio puede omitir coincidencias y k vecinos puede devolver
+menos de k líneas cuando el presupuesto o el diccionario son pequeños.
+
+El CSV conserva las ocho columnas del barrido y añade las siguientes en
+orden. El cliente las lee en `Respuesta.permutantes`. Se repiten en todas
+las filas de una consulta, incluso en una respuesta vacía.
+
+| Campo | Alcance | Significado |
+| --- | --- | --- |
+| `build_ns` | Lote | Tiempo de construcción en nanosegundos. |
+| `build_evaluations` | Lote | N × P evaluaciones de Levenshtein. |
+| `index_bytes` | Lote | Capacidad de los vectores de posiciones, identificadores de referencia y correspondencias. |
+| `permutants` | Lote | Referencias seleccionadas. |
+| `rank_comparisons` | Consulta | Filas comparadas por suma de desplazamientos, siempre N. |
+| `candidates` | Consulta | Registros verificados, mínimo entre B y N. |
+| `candidate_reuses` | Consulta | Candidatos cuya distancia se recuperó de las referencias. |
+
+`evaluations = permutants + candidates − candidate_reuses`. La columna
+`distance` contiene Levenshtein. La suma de desplazamientos se usa solo para
+seleccionar candidatos y se muestra en el [explorador](fase3/README.md).
+La latencia incluye ordenar las referencias, puntuar la matriz, seleccionar
+candidatos y ordenarlos por distancia real. El cálculo del recall se hace
+aparte, con los identificadores del barrido.
 
 ## Compatibilidad con la fase 0
 
