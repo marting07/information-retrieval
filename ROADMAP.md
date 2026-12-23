@@ -8,13 +8,13 @@ artículos de Edgar Chávez y sus colaboradores.
 **Estado actual.** Las fases [0](https://github.com/marting07/information-retrieval/pull/1),
 [1](https://github.com/marting07/information-retrieval/pull/2),
 [2a](https://github.com/marting07/information-retrieval/pull/3),
-[2b](https://github.com/marting07/information-retrieval/pull/4) y
-[2c](https://github.com/marting07/information-retrieval/pull/5) ya se integraron
-en la rama principal. La [fase 3](docs/fase3/README.md) estudia la búsqueda
-aproximada con permutantes. El [informe](docs/fase3/informe.md) mide recall@5
-frente al costo. El [explorador](README.md#explorador-visual) permite cambiar
-las referencias y los candidatos y comparar el resultado con los índices
-exactos. La fase 4a abordará la recuperación léxica de documentos.
+[2b](https://github.com/marting07/information-retrieval/pull/4),
+[2c](https://github.com/marting07/information-retrieval/pull/5) y
+[3](https://github.com/marting07/information-retrieval/pull/6) ya se integraron
+en la rama principal. El [explorador](README.md#explorador-visual) permite
+comparar los permutantes con los índices exactos. La [fase 3b.1](docs/fase3b1/README.md)
+abre la evaluación a escala con un millón de formas por idioma. Consulta el
+[informe del piloto](docs/fase3b1/informe.md).
 
 ## Palabras
 
@@ -37,6 +37,20 @@ Lecturas de referencia para las fases 1 a 3:
 - Chávez, Navarro, Baeza-Yates y Marroquín, [Searching in Metric Spaces](https://dsl.cds.iisc.ac.in/~course/TIDS/papers/metric.pdf).
 - Chávez, Marroquín y Navarro, [Overcoming the Curse of Dimensionality](https://users.dcc.uchile.cl/~gnavarro/ps/cbmi99.pdf).
 - Chávez, Figueroa y Navarro, [Effective Proximity Retrieval by Ordering Permutations](https://pubmed.ncbi.nlm.nih.gov/18617721/).
+
+## Fase 3b · Evaluación a escala con palabras reales
+
+¿Cuánto trabajo ahorra un índice y cuándo se traduce ese ahorro en una respuesta
+más rápida? Mediremos por idioma, sin mezclar resultados de distintos tamaños.
+
+| Fase | Experimento | Evidencia para avanzar |
+| --- | --- | --- |
+| [3b.1](docs/fase3b1/README.md) | Preparar vocabularios reales en español e inglés y probar barrido y BKT. | Reproducir huellas y perfiles. Comparar resultados ordenados por radio y k-NN para palabras presentes y omisiones. |
+| 3b.2 | Tomar muestras anidadas de 10 mil, 100 mil y un millón por idioma. Llegar a diez millones solo con fuentes suficientes y memoria disponible. | Sin inflar las listas con duplicados. Fijar consultas comunes, separar ajuste y evaluación, variar semillas y registrar límites de recursos. |
+| 3b.3 | Comparar barrido, BKT, FQT, FHFQT y permutantes. Variar radio, k y parámetros de los índices. | Exigir igualdad para métodos exactos y medir recall@k para aproximados. Registrar construcción, memoria, distancias, poda, p50, p95 y consultas por segundo. |
+| 3b.4 | Muestrear pares y estudiar la distribución de distancias. | Comparar histogramas y estimaciones de dimensión intrínseca por idioma y longitud con la poda observada. |
+| 3b.5 | Incorporar resultados al explorador visual. | Filtrar por idioma, tamaño, índice y consulta. Mostrar costo, calidad, variabilidad y procedencia de los agregados. |
+| 3b.6 | Estimar cuándo se amortiza cada índice. | Repetir desde una copia limpia y justificar cuándo elegir barrido, búsqueda exacta indexada o aproximación según memoria, latencia y cobertura. |
 
 ## Documentos
 
