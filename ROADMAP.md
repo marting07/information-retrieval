@@ -6,14 +6,14 @@ identifica al docente. Esta secuencia es una adaptación propia que incorpora
 artículos de Edgar Chávez y sus colaboradores.
 
 **Estado actual.** Las fases [0](https://github.com/marting07/information-retrieval/pull/1),
-[1](https://github.com/marting07/information-retrieval/pull/2) y
-[2a](https://github.com/marting07/information-retrieval/pull/3) ya se integraron
-en la rama principal. La [fase 2b](docs/fase2b/README.md) compara el FQT con
-el [BKT](docs/fase2a/README.md) y el [barrido](docs/fase1/README.md).
-El [informe](docs/fase2b/informe.md) incluye tres capacidades de hoja.
-El [explorador visual](README.md#explorador-visual) permite seguir una misma
-consulta paso a paso en los tres métodos y observar los cambios del radio.
-La fase 2c estudiará el FHFQT de altura fija.
+[1](https://github.com/marting07/information-retrieval/pull/2),
+[2a](https://github.com/marting07/information-retrieval/pull/3) y
+[2b](https://github.com/marting07/information-retrieval/pull/4) ya se integraron
+en la rama principal. La [fase 2c](docs/fase2c/README.md) estudia el FHFQT
+de altura fija. El [informe](docs/fase2c/informe.md) compara cuatro alturas
+con el [FQT](docs/fase2b/README.md) y el barrido. El [explorador visual](README.md#explorador-visual)
+permite comparar estos recorridos y el [BKT](docs/fase2a/README.md).
+La fase 3 estudiará los permutantes.
 
 ## Palabras
 

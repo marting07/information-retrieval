@@ -13,16 +13,16 @@ Con Rust y Python instalados como se indica abajo, ejecuta desde la raíz del re
 python3 -B -m laboratorio.visualizar --abrir
 ```
 
-![Paso 6 del FQT, con el pivote compartido ab en violeta y la rama cc descartada en naranja](docs/fase2b/visor.png)
+![FHFQT con todas las hojas en el nivel 2 y la rama cc descartada](docs/fase2c/visor.png)
 
-Pulsa **Reproducir** o usa las flechas ← y →. En el ejemplo inicial, el FQT
-comparte el pivote **ab** en el paso 5 y descarta **cc** en el paso 6.
-Cambia de método en las tarjetas de comparación para seguir la misma consulta
-en el BKT y en el barrido. Prueba también **Palabras** con **casa** y k vecinos.
+Pulsa **Reproducir** o usa las flechas ← y →. El ejemplo inicial busca **ab**
+con radio 1 en el FHFQT de altura 2. En el paso 6 descarta **cc**. Cambia
+**Altura** a 1 y observa cuántas palabras llegan a las hojas. Selecciona
+una tarjeta para comparar la misma consulta con el FQT, el BKT o el barrido.
 
 El archivo generado en `results/visor.html` se puede abrir sin conexión.
 Contiene recorridos de tres diccionarios sintéticos, con consultas y parámetros
-predefinidos. La [guía del visor](docs/fase2b/README.md#recorrido-interactivo)
+predefinidos. La [guía del visor](docs/fase2c/README.md#recorrido-interactivo)
 explica las decisiones del árbol. Para consultas libres usa la terminal.
 
 ## Fase 1 · Buscar palabras
@@ -79,6 +79,20 @@ printf 'ab\n' | python3 -B -m laboratorio.buscar --fqt 1 ./target/debug/proximid
 El radio 1 devuelve **ab**, **aa**, **ac** y **bb**. La consulta de dos vecinos
 devuelve **ab** y **aa**. Consulta el [informe de la fase 2b](docs/fase2b/informe.md)
 para comparar el barrido, el BKT y tres capacidades del FQT.
+
+## Fase 2c · Fijar la altura
+
+El [FHFQT](docs/fase2c/README.md) utiliza H pivotes compartidos y coloca todas
+las hojas a profundidad H. Prueba el mismo ejemplo con dos niveles de pivotes.
+
+```sh
+printf 'ab\n' | ./target/debug/proximidad --fhfqt 2 radio 1 ejemplos/fqt.txt
+printf 'ab\n' | python3 -B -m laboratorio.buscar --fhfqt 2 ./target/debug/proximidad ejemplos/fqt.txt knn 2
+```
+
+En radio 1, la altura 1 exige comprobar cinco candidatos y la altura 2 exige
+cuatro. Ambas devuelven **ab**, **aa**, **ac** y **bb**. El [informe de la fase
+2c](docs/fase2c/informe.md) compara candidatos, memoria y latencia.
 
 ## Verificación local
 

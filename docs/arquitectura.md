@@ -111,6 +111,22 @@ Los reusos no suman cálculos de distancia. Una misma medición se repite en
 cada fila de resultado de la consulta. También se conserva en la fila de
 rango cero cuando no hay vecinos.
 
+## Índice opcional de la fase 2c
+
+Usa `--fhfqt H` o `buscar(..., fhfqt=H)`. La [altura](fase2c/README.md)
+es un entero no negativo. Con U cadenas distintas y U > 0 se exige H ≤ U.
+Una altura fuera de ese intervalo produce código 2 en el ejecutable. Con
+un diccionario vacío se devuelven cero nodos y niveles. Las tres opciones
+de índice son mutuamente excluyentes.
+
+El constructor Rust `FqTree::fixed_height` comparte con el FQT la agrupación,
+el recorrido, las trazas y las columnas CSV. Para U > 0, `levels = H` y
+`build_evaluations = U × H`. En ambas variantes el lector usa `Respuesta.fqt`.
+Su propiedad `candidatos_hoja` suma `leaf_evaluations` y `leaf_reuses`.
+Cada cadena distinta en una hoja visitada cuenta una vez, aunque tenga
+varios identificadores o quede fuera de la respuesta. Los pivotes consultados
+cuya hoja se descarte quedan fuera de este conteo.
+
 ## Compatibilidad con la fase 0
 
 `proximidad demo ID [ID ...]` y `python3 -m laboratorio.demo` conservan su

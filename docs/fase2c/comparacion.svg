@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 380">
+<title>Control de radio 1. Candidatos en hojas y latencia de consulta</title>
+<rect width="920" height="380" fill="#f5f7fb"/>
+<g fill="#101d34" font-family="Arial,sans-serif" font-size="15">
+<text x="25" y="37" font-size="21" font-weight="bold">Radio 1 · 16384 palabras · control</text>
+<text x="166" y="78">Candidatos en hojas · media</text>
+<text x="25" y="117">FQT B=4</text>
+<rect x="166" y="101" width="134.12" height="20" fill="#485970"/>
+<text x="308.12" y="117">7639.7</text>
+<text x="25" y="165">FHFQT H=1</text>
+<rect x="166" y="149" width="256.00" height="20" fill="#305ee5"/>
+<text x="430.00" y="165">14582.4</text>
+<text x="25" y="213">FHFQT H=4</text>
+<rect x="166" y="197" width="222.25" height="20" fill="#305ee5"/>
+<text x="396.25" y="213">12660.2</text>
+<text x="25" y="261">FHFQT H=8</text>
+<rect x="166" y="245" width="173.13" height="20" fill="#305ee5"/>
+<text x="347.13" y="261">9862.0</text>
+<text x="25" y="309">FHFQT H=16</text>
+<rect x="166" y="293" width="119.93" height="20" fill="#305ee5"/>
+<text x="293.93" y="309">6831.2</text>
+<text x="548" y="78">Latencia en ms · mediana</text>
+<rect x="548" y="101" width="209.19" height="20" fill="#485970"/>
+<text x="765.19" y="117">0.9046</text>
+<rect x="548" y="149" width="236.28" height="20" fill="#305ee5"/>
+<text x="792.28" y="165">1.0217</text>
+<rect x="548" y="197" width="239.59" height="20" fill="#305ee5"/>
+<text x="795.59" y="213">1.0360</text>
+<rect x="548" y="245" width="226.91" height="20" fill="#305ee5"/>
+<text x="782.91" y="261">0.9812</text>
+<rect x="548" y="293" width="256.00" height="20" fill="#305ee5"/>
+<text x="812.00" y="309">1.1070</text>
+<text x="25" y="357">Barrido · 16384 distancias y 1.0190 ms de mediana</text>
+</g></svg>
