@@ -53,6 +53,20 @@ class Busqueda(unittest.TestCase):
             with self.assertRaises(ValueError):
                 comparar(MOTOR, self.path, ["casa", "cosa"], modo, valor, False, n=4)
 
+    def test_escala_radio_cero_y_vecinos(self):
+        from laboratorio.escala import Plan, medir
+
+        plan = Plan(bloque=2)
+        for modo, valor in (("radio", 0), ("radio", 2), ("knn", 3)):
+            tarea = (4, 17, "es", modo, valor, 0)
+            entradas = (["cosa", "osa"], ["casa", "csa"])
+            for primero in (False, True):
+                dato = medir(MOTOR, self.path, tarea, entradas, plan, primero)
+                self.assertEqual(len(dato["medidas"]), 6)
+                self.assertNotIn("casa", str(dato))
+                with self.assertRaises(ValueError):
+                    medir(MOTOR, self.path, tarea, ([], ["casa", "cosa"]), plan, primero)
+
     def test_radio_y_vecinos_con_empate(self):
         from laboratorio.buscar import Vecino
 
