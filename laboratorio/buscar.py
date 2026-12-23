@@ -29,6 +29,11 @@ class MedidasFQT:
     evaluaciones_hoja: int
     usos_cache_hoja: int
 
+    @property
+    def candidatos_hoja(self) -> int:
+        """Grupos distintos comprobados en hojas, incluidos los pivotes."""
+        return self.evaluaciones_hoja + self.usos_cache_hoja
+
 
 @dataclass(frozen=True)
 class MedidasBKT:
@@ -92,22 +97,29 @@ def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False) -> 
 
 
 def buscar(motor: Path, diccionario: Path, modo: str, valor: int,
-           consultas: list[str], *, bkt: bool = False, fqt: int | None = None) -> list[Respuesta]:
+           consultas: list[str], *, bkt: bool = False, fqt: int | None = None,
+           fhfqt: int | None = None) -> list[Respuesta]:
     if modo not in ("radio", "knn") or valor < 0 or (modo == "knn" and valor == 0):
         raise ValueError("Se requiere radio ≥ 0 o k ≥ 1")
     if any("\n" in q or q.endswith("\r") for q in consultas):
         raise ValueError("Cada consulta debe ocupar una línea")
     entrada = "".join(q + "\n" for q in consultas).encode("utf-8")
     opciones = ["--bkt"] if bkt else []
-    if fqt is not None:
-        if bkt or fqt <= 0:
-            raise ValueError("El FQT requiere capacidad positiva y no se combina con BKT")
+    if sum((bkt, fqt is not None, fhfqt is not None)) > 1:
+        raise ValueError("Elige un único índice")
+    if fhfqt is not None:
+        if fhfqt < 0:
+            raise ValueError("El FHFQT requiere altura no negativa")
+        opciones = ["--fhfqt", str(fhfqt)]
+    elif fqt is not None:
+        if fqt <= 0:
+            raise ValueError("El FQT requiere capacidad positiva")
         opciones = ["--fqt", str(fqt)]
     proceso = subprocess.run(
         [str(motor.resolve()), *opciones, modo, str(valor), str(diccionario)],
         input=entrada, capture_output=True, check=True,
     )
-    return leer(proceso.stdout.decode("utf-8"), len(consultas), bkt=bkt, fqt=fqt is not None)
+    return leer(proceso.stdout.decode("utf-8"), len(consultas), bkt=bkt, fqt=fqt is not None or fhfqt is not None)
 
 
 def main() -> None:
@@ -118,6 +130,7 @@ def main() -> None:
     parser.add_argument("valor", type=int)
     metodos = parser.add_mutually_exclusive_group()
     metodos.add_argument("--fqt", type=int, metavar="CAPACIDAD", help="Cadenas distintas por hoja del FQT")
+    metodos.add_argument("--fhfqt", type=int, metavar="ALTURA", help="Niveles de pivotes del FHFQT")
     metodos.add_argument("--bkt", action="store_true", help="Construir un árbol BK por lote")
     args = parser.parse_args()
     try:
@@ -129,7 +142,7 @@ def main() -> None:
                 for linea in sys.stdin.buffer
             ]
         resultados = buscar(args.motor, args.diccionario, args.modo, args.valor,
-                            consultas, bkt=args.bkt, fqt=args.fqt)
+                            consultas, bkt=args.bkt, fqt=args.fqt, fhfqt=args.fhfqt)
     except (ValueError, EOFError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
     for i, respuesta in enumerate(resultados, 1):
@@ -139,9 +152,11 @@ def main() -> None:
             print(f"  BKT · {indice.nodos} nodos · {indice.ramas_podadas} ramas podadas")
         if respuesta.fqt is not None:
             fijo = respuesta.fqt
-            print(f"  FQT · Pivotes evaluados {fijo.evaluaciones_pivote} · "
+            nombre = "FQT" if args.fhfqt is None else f"FHFQT · Altura {fijo.niveles}"
+            print(f"  {nombre} · Pivotes evaluados {fijo.evaluaciones_pivote} · "
                   f"Reutilizaciones entre nodos {fijo.usos_cache_nivel} · "
-                  f"Distancias en hojas {fijo.evaluaciones_hoja}")
+                  f"Distancias en hojas {fijo.evaluaciones_hoja} · "
+                  f"Candidatos en hojas {fijo.candidatos_hoja}")
         if not respuesta.vecinos:
             print("  Sin coincidencias")
         for j, vecino in enumerate(respuesta.vecinos, 1):

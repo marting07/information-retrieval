@@ -30,15 +30,17 @@ class Serie:
     pivotes: float
     reutilizaciones: float
     hojas: float
+    candidatos: float
+    podas: float
 
 
-def medir(motor, ruta, consultas, turno, modo, valor):
+def medir(motor, ruta, consultas, turno, modo, valor, metodos=METODOS):
     lote = consultas * (1 + REPETICIONES)
-    nombres = list(METODOS)
+    nombres = list(metodos)
     inicio = turno % len(nombres)
     datos = {}
     for nombre in nombres[inicio:] + nombres[:inicio]:
-        datos[nombre] = buscar(motor, ruta, modo, valor, lote, **METODOS[nombre])
+        datos[nombre] = buscar(motor, ruta, modo, valor, lote, **metodos[nombre])
     for nombre in nombres:
         filas = datos[nombre]
         for ref, r in zip(datos["Barrido"], filas, strict=True):
@@ -52,6 +54,8 @@ def medir(motor, ruta, consultas, turno, modo, valor):
             mean(m.evaluaciones_pivote for m in fqt) if fqt else 0,
             mean(m.usos_cache_nivel for m in fqt) if fqt else 0,
             mean(m.evaluaciones_hoja for m in fqt) if fqt else 0,
+            mean(m.candidatos_hoja for m in fqt) if fqt else 0,
+            mean(m.ramas_podadas for m in fqt) if fqt else 0,
         )
 
 
