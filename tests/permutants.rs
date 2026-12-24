@@ -94,7 +94,7 @@ fn all_prefixes_against_independent_order_and_scan() {
                         let score: usize = positions
                             .iter()
                             .zip(&target)
-                            .map(|(a, b)| a.abs_diff(*b))
+                            .map(|(a, b)| a.abs_diff(*b).pow(2))
                             .sum();
                         (score, i + 1)
                     })
