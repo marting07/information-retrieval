@@ -43,6 +43,8 @@ jobs:
           python -B -m unittest discover -s tests -p test_csv.py -v
           python -B -c "import unittest; assert unittest.defaultTestLoader.discover('tests', 'test_corpus.py').countTestCases()"
           python -B -m unittest discover -s tests -p test_corpus.py -v
+          python -B -c "import unittest; assert unittest.defaultTestLoader.discover('tests', 'test_escala.py').countTestCases()"
+          python -B -m unittest discover -s tests -p test_escala.py -v
   unittest:
     needs: [rust, python]
     if: always()

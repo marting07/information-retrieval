@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Escalabilidad · Barrido y árbol BK</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fc;color:#101d34;font:16px/1.45 "Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#080f21;color:white;padding:30px 0}main,header div{width:min(1010px,93%);margin:auto}
+h1{font-weight:500;font-size:clamp(32px,4.2vw,52px);letter-spacing:-.04em;line-height:1.12;margin:12px 0}
+em{font-family:Georgia,serif;color:#93b6ff}header b{font-size:11px;color:#a9c4ff;letter-spacing:1.8px;text-transform:uppercase}header p{margin:0;color:#c1cce0}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}
+label{font-size:13px;font-weight:600}select{width:100%;display:block;font:16px Arial;border:1px solid #bcc7dd;background:white;color:#101d34;padding:9px;border-radius:8px;margin-top:5px}
+section,details{border-radius:14px;background:white;border:1px solid #dce2eb;padding:20px;margin:16px 0}
+h2{font-size:21px;font-weight:550;letter-spacing:-.03em;margin:0}
+p{margin:8px 0;color:#465871}#legend{display:flex;flex-wrap:wrap;gap:24px;margin:12px 0;font-size:14px}
+i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;background:#65748d}
+i.bk{border-radius:2px;background:#1765d6}svg{width:100%;display:block}svg text{font:12px Arial;fill:#425676}
+.scroll{overflow:auto}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px;text-align:right}
+td,th{padding:9px;border-bottom:1px solid #e4eaf2}td:first-child,th:first-child{text-align:left}
+th{color:#465871;font-size:13px}summary{cursor:pointer;font-weight:bold}details{margin-bottom:28px}
+@media(max-width:640px){.controls{grid-template-columns:1fr}section{padding:12px}header{padding:22px 0}}
+</style>
+<header><div><b>Recuperación de información · Fase 3b.2</b>
+<h1>¿Cuándo conviene el <em>árbol BK</em>?</h1><p id="status"></p></div></header>
+<main>
+<div class="controls">
+<label>Idioma<select id="lang"></select></label>
+<label>Consulta<select id="mode"></select></label>
+<label>Medida<select id="metric"><option value="p50">Mediana · ms</option><option value="p95">Percentil 95 · ms</option><option value="qps">Consultas por segundo</option></select></label>
+</div>
+<section aria-live="polite">
+<h2 id="heading"></h2><p id="summary"></p>
+<div id="legend"><span><i></i>Barrido exhaustivo</span><span><i class="bk"></i>Árbol BK</span></div>
+<svg role="img" aria-label="Medidas por tamaño de vocabulario. La tabla contiene todos los valores." id="plot"></svg>
+<p id="axis"></p></section>
+<section><h2>Resultados por tamaño</h2>
+<div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div></section>
+<details open><summary>Cómo interpretar los resultados</summary>
+<p>Los tiempos excluyen la preparación del diccionario, la construcción del árbol y el transporte. La tasa se estima a partir de la latencia media de búsqueda. El ahorro compara el número medio de distancias del BKT con el tamaño del vocabulario.</p>
+<p>La tabla incluye solo semillas terminadas para cada combinación. Las repeticiones reutilizan consultas. Cada tamaño contiene las formas más frecuentes del idioma y todas las del tamaño anterior. Los resultados describen esta muestra de subtítulos.</p>
+<p>Fuente · FrequencyWords de Hermit Dave, OpenSubtitles 2018, CC BY-SA 4.0. Motor Rust y distancia de Levenshtein.</p>
+</details></main>
+<script>
+const {data,profile,count,total,queries,reps}=/*RESULTADOS*/;
+const el=id=>document.getElementById(id),fmt=x=>x==null?'—':x.toLocaleString('es-MX',{maximumFractionDigits:4});
+const label=r=>r.modo==='radio'?'Radio '+r.valor:r.valor+'-NN';
+el('status').textContent='Perfil '+profile+' · '+fmt(count)+' de '+fmt(total)+' bloques · '+fmt(queries)+' consultas por idioma · '+reps+' repeticiones';
+function options(id,values){
+  const prev=el(id).value;
+  el(id).replaceChildren(...values.map(([v,t])=>new Option(t,v)));
+  if(values.some(([v])=>v===prev))el(id).value=prev;
+}
+function draw(){
+  const group=data.filter(r=>r.idioma===el('lang').value);
+  const modes=[...new Set(group.map(label))];
+  options('mode',modes.map(m=>[m,m]));
+  if(!modes.includes(el('mode').value))return;
+  const series=group.filter(r=>label(r)===el('mode').value);
+  const metric=el('metric').value,qps=metric==='qps',unit=qps?'consultas/s':'ms';
+  const get=(r,key)=>r[key+'_'+metric+(qps?'':'_ms')];
+  const points=series.map(r=>[get(r,'barrido'),get(r,'bkt')]);
+  const wins=points.filter(([a,b])=>qps?b>a:b<a).length;
+  el('heading').textContent=el('metric').selectedOptions[0].text+' · '+el('mode').value;
+  el('summary').textContent='El BKT gana en '+wins+' de '+series.length+' tamaños medidos. '+(qps?'Más es mejor.':'Menos es mejor.');
+  const svg=el('plot'),w=Math.max(270,svg.clientWidth),h=270,left=w<500?53:76,right=w-24;
+  const low=Math.floor(Math.log10(Math.max(0.0001,Math.min(...points.flat()))));
+  const high=Math.max(low+1,Math.ceil(Math.log10(Math.max(...points.flat()))));
+  const y=v=>18+(high-Math.log10(Math.max(0.0001,v)))/(high-low)*208;
+  const x=i=>left+(right-left)*(series.length===1?0.5:i/(series.length-1));
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  let out='';
+  for(let j=low;j<=high;j++){
+    const t=y(10**j);
+    out+='<path d="M'+left+' '+t+' H'+right+'" stroke="#dae2f0"/><text x="'+(left-7)+'" y="'+(t+4)+'" text-anchor="end">'+fmt(10**j)+'</text>';
+  }
+  series.forEach((r,i)=>{
+    const n=r.n===1000000?'1 M':r.n/1000+'k';
+    out+='<text x="'+x(i)+'" y="'+(249+(w<500&&i%2?15:0))+'" text-anchor="middle">'+n+'</text>';
+  });
+  ['#65748d','#1765d6'].forEach((color,k)=>{
+    out+='<polyline fill="none" stroke="'+color+'" stroke-width="2.5" points="'+points.map((p,i)=>x(i)+','+y(p[k])).join(' ')+'"/>';
+    points.forEach((p,i)=>{
+      const marker=k?'<rect width="9" height="9" x="-4.5" y="-4.5"/>':'<circle r="5"/>';
+      out+='<g transform="translate('+x(i)+' '+y(p[k])+')" fill="'+color+'"><title>'+fmt(p[k])+' '+unit+'</title>'+marker+'</g>';
+    });
+  });
+  svg.innerHTML=out;
+  el('axis').textContent='Eje vertical logarítmico en '+unit+'. Cada paso horizontal representa un tamaño de vocabulario.';
+  el('head').innerHTML='<tr>'+['Palabras','Barrido · '+unit,'BKT · '+unit,'Distancias evitadas','Construcción · ms','Índice · MiB','Semillas'].map(t=>'<th>'+t+'</th>').join('')+'</tr>';
+  el('rows').innerHTML=series.map((r,i)=>'<tr>'+[fmt(r.n),...points[i].map(fmt),fmt(r.evitadas_pct)+' %',fmt(r.construir_ms),fmt(r.indice_mib),r.semillas].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+}
+options('lang',[...new Set(data.map(r=>r.idioma))].sort().reverse().map(v=>[v,v==='es'?'Español':'Inglés']));
+if(data.length){
+  el('mode').add(new Option('Radio 1','Radio 1'));
+  document.querySelectorAll('select').forEach(s=>s.addEventListener('change',draw));
+  window.addEventListener('resize',draw);draw();
+}else{
+  el('heading').textContent='Aún no hay series completas.';
+  document.querySelectorAll('select').forEach(s=>s.disabled=true);
+}
+</script></html>

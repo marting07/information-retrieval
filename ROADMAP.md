@@ -9,12 +9,15 @@ artículos de Edgar Chávez y sus colaboradores.
 [1](https://github.com/marting07/information-retrieval/pull/2),
 [2a](https://github.com/marting07/information-retrieval/pull/3),
 [2b](https://github.com/marting07/information-retrieval/pull/4),
-[2c](https://github.com/marting07/information-retrieval/pull/5) y
-[3](https://github.com/marting07/information-retrieval/pull/6) ya se integraron
+[2c](https://github.com/marting07/information-retrieval/pull/5),
+[3](https://github.com/marting07/information-retrieval/pull/6) y
+[3b.1](https://github.com/marting07/information-retrieval/pull/7) ya se integraron
 en la rama principal. El [explorador](README.md#explorador-visual) permite
-comparar los permutantes con los índices exactos. La [fase 3b.1](docs/fase3b1/README.md)
-abre la evaluación a escala con un millón de formas por idioma. Consulta el
-[informe del piloto](docs/fase3b1/informe.md).
+comparar los permutantes con los índices exactos. La [fase 3b.2](docs/fase3b2/README.md)
+estudia siete tamaños con resultados incrementales. Hay un [piloto completo](docs/fase3b2/piloto.md)
+y un [estudio completo](docs/fase3b2/resultados.md) de cinco semillas. Los tiempos
+del BKT están lastrados por la [disposición de sus datos en memoria](docs/fase3b2/README.md#por-qué-ganaba-el-barrido).
+Falta corregirla y repetir la matriz.
 
 ## Palabras
 
@@ -46,7 +49,7 @@ más rápida? Mediremos por idioma, sin mezclar resultados de distintos tamaños
 | Fase | Experimento | Evidencia para avanzar |
 | --- | --- | --- |
 | [3b.1](docs/fase3b1/README.md) | Preparar vocabularios reales en español e inglés y probar barrido y BKT. | Reproducir huellas y perfiles. Comparar resultados ordenados por radio y k-NN para palabras presentes y omisiones. |
-| 3b.2 | Tomar muestras anidadas de 10 mil, 100 mil y un millón por idioma. Llegar a diez millones solo con fuentes suficientes y memoria disponible. | Sin inflar las listas con duplicados. Fijar consultas comunes, separar ajuste y evaluación, variar semillas y registrar límites de recursos. |
+| [3b.2](docs/fase3b2/README.md) | Tomar muestras anidadas de 10, 25, 50, 100, 250 y 500 mil y un millón por idioma. Guardar y reanudar bloques verificados. Llegar a diez millones solo con fuentes suficientes y memoria disponible. | Sin inflar las listas con duplicados. Fijar consultas comunes, separar ajuste y evaluación, variar semillas y registrar límites de recursos. |
 | 3b.3 | Comparar barrido, BKT, FQT, FHFQT y permutantes. Variar radio, k y parámetros de los índices. | Exigir igualdad para métodos exactos y medir recall@k para aproximados. Registrar construcción, memoria, distancias, poda, p50, p95 y consultas por segundo. |
 | 3b.4 | Muestrear pares y estudiar la distribución de distancias. | Comparar histogramas y estimaciones de dimensión intrínseca por idioma y longitud con la poda observada. |
 | 3b.5 | Incorporar resultados al explorador visual. | Filtrar por idioma, tamaño, índice y consulta. Mostrar costo, calidad, variabilidad y procedencia de los agregados. |
