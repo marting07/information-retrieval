@@ -76,7 +76,7 @@ Todas las respuestas coincidieron. Los tiempos varían entre ejecuciones.
 | 1 000 000 | Radio 3 | 64,6 · 72,6 % | 48,9 · 40,4 % | — | 53,9 · 52,9 % | 54,1 · 48,9 % |
 | 1 000 000 | 10 vecinos | 52,6 · 56,7 % | 8,2 · 8,8 % | — | 6,2 · 11,2 % | 4,9 · 7,6 % |
 
-Con 100 000 formas el FQA fue entre 11 y 18 veces más rápido que el FHFQT de la misma altura y ocupó
+Con 100 000 formas el FQA fue entre 11 y 19 veces más rápido que el FHFQT de la misma altura y ocupó
 6 MiB en vez de 50. Con un millón compite con el BKT: gana en radio 1 y k vecinos y
 queda algo detrás en radio 2 y 3. Construirlo con altura 24 y un millón de formas tardó 2,7 s.
 Falta repetirlo en el equipo de referencia, con más consultas y semillas.
