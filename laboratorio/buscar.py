@@ -125,14 +125,15 @@ def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False,
 
 def buscar(motor: Path, diccionario: Path, modo: str, valor: int,
            consultas: list[str], *, bkt: bool = False, fqt: int | None = None,
-           fhfqt: int | None = None, permutantes: tuple[int, int] | None = None) -> list[Respuesta]:
+           fhfqt: int | None = None, permutantes: tuple[int, int] | None = None,
+           filtrado: bool = False) -> list[Respuesta]:
     if modo not in ("radio", "knn") or valor < 0 or (modo == "knn" and valor == 0):
         raise ValueError("Se requiere radio ≥ 0 o k ≥ 1")
     if any("\n" in q or q.endswith("\r") for q in consultas):
         raise ValueError("Cada consulta debe ocupar una línea")
     entrada = "".join(q + "\n" for q in consultas).encode("utf-8")
-    opciones = ["--bkt"] if bkt else []
-    if sum((bkt, fqt is not None, fhfqt is not None, permutantes is not None)) > 1:
+    opciones = ["--bkt"] if bkt else ["--filtrado"] if filtrado else []
+    if sum((filtrado, bkt, fqt is not None, fhfqt is not None, permutantes is not None)) > 1:
         raise ValueError("Elige un único índice")
     if permutantes is not None:
         p, b = permutantes
@@ -166,6 +167,8 @@ def main() -> None:
     metodos.add_argument("--fhfqt", type=int, metavar="ALTURA", help="Niveles de pivotes del FHFQT")
     metodos.add_argument("--permutantes", type=int, nargs=2, metavar=("P", "B"),
                          help="Búsqueda aproximada con P referencias y hasta B candidatos")
+    metodos.add_argument("--filtrado", action="store_true",
+                         help="Barrido que descarta por longitud antes de medir")
     metodos.add_argument("--bkt", action="store_true", help="Construir un árbol BK por lote")
     args = parser.parse_args()
     try:
@@ -177,7 +180,7 @@ def main() -> None:
                 for linea in sys.stdin.buffer
             ]
         resultados = buscar(args.motor, args.diccionario, args.modo, args.valor,
-                            consultas, bkt=args.bkt, fqt=args.fqt, fhfqt=args.fhfqt,
+                            consultas, filtrado=args.filtrado, bkt=args.bkt, fqt=args.fqt, fhfqt=args.fhfqt,
                             permutantes=tuple(args.permutantes) if args.permutantes else None)
     except (ValueError, EOFError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))

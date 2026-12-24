@@ -97,6 +97,27 @@ k-NN con t = min(k,N), además de la lectura de la consulta. El almacenamiento
 de candidatos es O(h) u O(t), respectivamente. La salida se ordena por
 distancia y después por número de línea. Es válido pedir más vecinos que registros.
 
+## Barrido con filtro de longitud
+
+Convertir una palabra de m letras en otra de n cuesta al menos |m − n|. Si esa
+cota supera el radio, la palabra no puede ser respuesta y no hace falta medirla.
+En k-NN el radio es la distancia del peor vecino retenido. Con `--filtrado`, o
+`buscar(..., filtrado=True)`, el barrido aplica esta regla. Al consultar **casa** con
+radio 0, evita medir **casas** y **perro**, que tienen cinco letras.
+
+Es la referencia de tiempo más justa para los índices, porque no necesita
+construir nada. El barrido completo se conserva como control de las respuestas.
+La columna `evaluations` cuenta solo las distancias calculadas.
+
+Con un millón de formas de la [fase 3b](../fase3b1/README.md), semilla 1729 y 40
+consultas por idioma, el filtro deja este porcentaje de distancias por calcular.
+
+| Consulta | Español | Inglés |
+| --- | ---: | ---: |
+| Radio 1 | 36,72 % | 39,23 % |
+| Radio 2 | 56,98 % | 60,15 % |
+| Radio 3 | 72,60 % | 75,46 % |
+
 ## Validación
 
 Las [pruebas de Rust](../../tests/metric.rs) comparan la fila reutilizada con
