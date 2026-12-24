@@ -58,6 +58,27 @@ Al principio el radio es ilimitado. Al reunir k registros, el peor candidato
 del montículo máximo fija el radio. Cada sustitución puede reducirlo o dejarlo
 igual. Una rama pendiente debe comprobarse de nuevo antes de visitarla.
 
+Se visita siempre la rama pendiente de menor cota de **todo** el árbol, como en el
+retroceso con prioridad de [Chávez y otros](https://users.dcc.uchile.cl/~gnavarro/ps/acmcs01.2.pdf),
+sección 5.2.3. Ningún nodo con cota mayor que la distancia del último vecino
+llega a evaluarse. Las cotas son enteras, así que basta una pila por cada valor.
+Con radio fijo el orden no cambia las visitas y se conserva una sola pila.
+Antes solo se elegía la mejor rama entre los hijos de cada nodo. El FQT y el
+FHFQT usan la misma regla. Porcentaje de distancias calculadas con 100 000 formas de
+la [fase 3b](../fase3b1/README.md), semilla 1729 y 60 consultas por idioma, antes → ahora.
+
+| k | BKT, español | BKT, inglés | FQT 16, español | FQT 16, inglés |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 3,40 → 1,88 | 5,84 → 2,05 | 5,35 → 3,41 | 8,69 → 3,91 |
+| 5 | 28,22 → 21,72 | 30,88 → 26,87 | 35,54 → 28,26 | 44,95 → 40,18 |
+| 10 | 38,12 → 32,92 | 40,55 → 35,71 | 47,15 → 41,68 | 57,01 → 51,58 |
+| 20 | 45,14 → 38,81 | 47,57 → 42,24 | 54,46 → 48,04 | 64,98 → 59,58 |
+
+Menos distancias no siempre es menos tiempo. Saltar entre ramas lejanas aprovecha
+peor la memoria contigua. En un servidor ruidoso la latencia del BKT subió en
+algunos casos y bajó en otros. Los informes de las fases 2 y 3b se midieron con
+el orden anterior.
+
 Ejemplo para k = 1, consulta **abb** y líneas **aaa**, **aab**, **abc**.
 El nodo abc se visita antes que aab y queda a distancia 1. El subárbol de aab
 tiene cota 1. Podarlo por igualdad perdería aab, que también dista 1 y gana por
@@ -76,17 +97,16 @@ insertar(registro)
         p ← hijo por e
 
 consultar(q, modo)
-    apilar (raíz, 0) si hay raíz
+    guardar (raíz, 0) como pendiente si hay raíz
     mientras queden nodos pendientes
-        extraer (p, cota)
+        extraer (p, cota), en k-NN el de menor cota de todos los pendientes
         si cota > radio actual, contar la rama descartada y continuar
         D ← distancia(q, p)
         si D ≤ radio actual, ofrecer al montículo cada línea de p con distancia D
         para cada arista e hacia un hijo
             nueva ← máximo(cota, |D − e|)
             si nueva > radio actual, contar la rama descartada
-            en otro caso, apilar (hijo, nueva)
-        visitar primero el hijo recién apilado con menor cota
+            en otro caso, guardar (hijo, nueva) como pendiente
     devolver el montículo ordenado por distancia y línea
 ```
 
