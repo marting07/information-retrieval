@@ -1,4 +1,4 @@
-"""Ejecuta la fase 3b.2 por bloques verificables y reanudables."""
+"""Compara los métodos exactos a escala por bloques verificables y reanudables."""
 
 import argparse
 import hashlib
@@ -16,6 +16,12 @@ from tempfile import TemporaryDirectory
 
 from laboratorio.buscar import buscar
 from laboratorio.corpus import NORMALIZADOS, externo, huella, verificar
+
+# El barrido completo va primero porque los demás se comprueban contra él.
+METODOS = {
+    "barrido": {}, "filtrado": {"filtrado": True}, "bkt": {"bkt": True},
+    "fqa16": {"fqa": 16}, "fqa24": {"fqa": 24},
+}
 
 
 @dataclass(frozen=True)
@@ -85,7 +91,7 @@ def preparar(datos, plan):
 
 def identidad(motor, plan):
     return json.dumps(dict(
-        version=1, plan=asdict(plan), motor=huella(motor), corpus=NORMALIZADOS,
+        version=2, plan=asdict(plan), metodos=METODOS, motor=huella(motor), corpus=NORMALIZADOS,
         sistema=[platform.system(), platform.release(), platform.machine()],
         python=platform.python_version(), codigo={
             nombre: huella(Path(__file__).with_name(nombre))
@@ -129,19 +135,23 @@ def leer(db, plan):
     return guardados
 
 
-def medir(motor, ruta, tarea, entradas, plan, primero_bkt):
+def medir(motor, ruta, tarea, entradas, plan, turno):
     n, _, _, modo, valor, inicio = tarea
     calentamiento, lote = entradas
     queries = calentamiento + lote[inicio:inicio + plan.bloque] * plan.repeticiones
-    pares = {}
-    for indice in (primero_bkt, not primero_bkt):
-        pares[indice] = buscar(motor, ruta, modo, valor, queries, bkt=indice)
+    # Cada método ocupa todas las posiciones a lo largo de los bloques.
+    nombres = list(METODOS)
+    orden = nombres[turno % len(nombres):] + nombres[:turno % len(nombres)]
+    salidas = {m: buscar(motor, ruta, modo, valor, queries, **METODOS[m]) for m in orden}
     filas = []
-    indice = pares[True][0].bkt
-    for i, (ref, r) in enumerate(zip(pares[False], pares[True], strict=True)):
-        if (ref.vecinos != r.vecinos or ref.evaluaciones != n or r.bkt.nodos != n
-                or not 0 < r.evaluaciones <= n):
-            raise ValueError("El BKT difiere del barrido o del tamaño esperado")
+    for i, respuestas in enumerate(zip(*(salidas[m] for m in nombres), strict=True)):
+        ref = respuestas[0]
+        if ref.evaluaciones != n:
+            raise ValueError("El barrido no recorrió el tamaño esperado")
+        for m, r in zip(nombres, respuestas):
+            tope = n + (r.fqa.niveles if r.fqa else 0)
+            if ref.vecinos != r.vecinos or not 0 <= r.evaluaciones <= tope or (r.bkt and r.bkt.nodos != n):
+                raise ValueError(f"{m} difiere del barrido o del tamaño esperado")
         # Una omisión a radio cero debe producir una respuesta vacía.
         minima = None if modo == "radio" and valor == 0 and i % 2 else i % 2
         if (ref.vecinos[0].distancia if ref.vecinos else None) != minima:
@@ -149,7 +159,7 @@ def medir(motor, ruta, tarea, entradas, plan, primero_bkt):
         if modo == "knn" and len(ref.vecinos) != valor:
             raise ValueError("Cantidad de vecinos incorrecta")
         if i >= len(calentamiento):
-            filas.append([ref.tiempo_ns, r.tiempo_ns, r.evaluaciones, r.bkt.ramas_podadas])
+            filas.append([x for r in respuestas for x in (r.tiempo_ns, r.evaluaciones)])
     if len(filas) != plan.bloque * plan.repeticiones:
         raise ValueError("Bloque incompleto")
     # Máximo acumulado de los hijos del proceso, separado de la memoria del índice.
@@ -159,9 +169,10 @@ def medir(motor, ruta, tarea, entradas, plan, primero_bkt):
         rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         if sys.platform == "linux":
             rss *= 1024
-    return dict(medidas=filas, rss_max_bytes=rss, construccion_ns=indice.construccion_ns,
-                construccion_distancias=indice.distancias_construccion,
-                indice_bytes=indice.bytes_indice, primero_bkt=primero_bkt)
+    indices = {m: s[0].bkt or s[0].fqa for m, s in salidas.items()}
+    return dict(medidas=filas, rss_max_bytes=rss, orden=orden, indices={
+        m: [x.construccion_ns, x.distancias_construccion, x.bytes_indice]
+        for m, x in indices.items() if x})
 
 
 def ejecutar(db, motor, datos, plan, limite=None):
@@ -184,7 +195,7 @@ def ejecutar(db, motor, datos, plan, limite=None):
                     if db.execute("SELECT 1 FROM bloques WHERE clave=?", (clave,)).fetchone():
                         continue
                     print(f"Inicio {i+1}/{len(tareas)} ·", *tarea, flush=True)
-                    valores = medir(motor, ruta, tarea, (calentamiento, lote), plan, bool(i % 2))
+                    valores = medir(motor, ruta, tarea, (calentamiento, lote), plan, i)
                     texto = json.dumps(valores, separators=(",", ":"))
                     db.execute("INSERT INTO bloques VALUES (?, ?, ?)", (clave, texto, sello(clave, texto)))
                 print(f"Confirmado {i+1}/{len(tareas)}", flush=True)

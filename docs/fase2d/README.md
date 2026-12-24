@@ -79,7 +79,7 @@ Todas las respuestas coincidieron. Los tiempos varían entre ejecuciones.
 Con 100 000 formas el FQA fue entre 11 y 19 veces más rápido que el FHFQT de la misma altura y ocupó
 6 MiB en vez de 50. Con un millón compite con el BKT: gana en radio 1 y k vecinos y
 queda algo detrás en radio 2 y 3. Construirlo con altura 24 y un millón de formas tardó 2,7 s.
-Falta repetirlo en el equipo de referencia, con más consultas y semillas.
+La [fase 3b.3](../fase3b3/README.md) lo mide en el equipo de referencia.
 
 ## Lecturas
 

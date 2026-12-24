@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
-<title>Escalabilidad · Barrido y árbol BK</title>
+<title>Escalabilidad · Barridos, árbol BK y FQA</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f7fc;color:#101d34;font:16px/1.45 "Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
 header{background:#080f21;color:white;padding:30px 0}main,header div{width:min(1010px,93%);margin:auto}
@@ -14,15 +14,14 @@ label{font-size:13px;font-weight:600}select{width:100%;display:block;font:16px A
 section,details{border-radius:14px;background:white;border:1px solid #dce2eb;padding:20px;margin:16px 0}
 h2{font-size:21px;font-weight:550;letter-spacing:-.03em;margin:0}
 p{margin:8px 0;color:#465871}#legend{display:flex;flex-wrap:wrap;gap:24px;margin:12px 0;font-size:14px}
-i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;background:#65748d}
-i.bk{border-radius:2px;background:#1765d6}svg{width:100%;display:block}svg text{font:12px Arial;fill:#425676}
+svg{width:100%;display:block}#legend svg{width:14px;display:inline-block;vertical-align:-2px;margin-right:6px}svg text{font:12px Arial;fill:#425676}
 .scroll{overflow:auto}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px;text-align:right}
 td,th{padding:9px;border-bottom:1px solid #e4eaf2}td:first-child,th:first-child{text-align:left}
 th{color:#465871;font-size:13px}summary{cursor:pointer;font-weight:bold}details{margin-bottom:28px}
 @media(max-width:640px){.controls{grid-template-columns:1fr}section{padding:12px}header{padding:22px 0}}
 </style>
-<header><div><b>Recuperación de información · Fase 3b.2</b>
-<h1>¿Cuándo conviene el <em>árbol BK</em>?</h1><p id="status"></p></div></header>
+<header><div><b>Recuperación de información · Fase 3b.3</b>
+<h1>¿Cuándo conviene un <em>índice</em>?</h1><p id="status"></p></div></header>
 <main>
 <div class="controls">
 <label>Idioma<select id="lang"></select></label>
@@ -31,19 +30,25 @@ th{color:#465871;font-size:13px}summary{cursor:pointer;font-weight:bold}details{
 </div>
 <section aria-live="polite">
 <h2 id="heading"></h2><p id="summary"></p>
-<div id="legend"><span><i></i>Barrido exhaustivo</span><span><i class="bk"></i>Árbol BK</span></div>
+<div id="legend"></div>
 <svg role="img" aria-label="Medidas por tamaño de vocabulario. La tabla contiene todos los valores." id="plot"></svg>
 <p id="axis"></p></section>
 <section><h2>Resultados por tamaño</h2>
 <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div></section>
+<section><h2>Construcción de los índices</h2>
+<div class="scroll"><table><thead id="buildHead"></thead><tbody id="buildRows"></tbody></table></div></section>
 <details open><summary>Cómo interpretar los resultados</summary>
-<p>Los tiempos excluyen la preparación del diccionario, la construcción del árbol y el transporte. La tasa se estima a partir de la latencia media de búsqueda. El ahorro compara el número medio de distancias del BKT con el tamaño del vocabulario.</p>
+<p>Los tiempos excluyen la preparación del diccionario, la construcción de los índices y el transporte. La tasa se estima a partir de la latencia media de búsqueda. El porcentaje de distancias se calcula respecto al tamaño del vocabulario. El barrido filtrado omite las palabras cuya longitud basta para descartarlas.</p>
+<p>La amortización es el número de consultas que compensa construir el índice, frente al más rápido de los dos barridos.</p>
 <p>La tabla incluye solo semillas terminadas para cada combinación. Las repeticiones reutilizan consultas. Cada tamaño contiene las formas más frecuentes del idioma y todas las del tamaño anterior. Los resultados describen esta muestra de subtítulos.</p>
 <p>Fuente · FrequencyWords de Hermit Dave, OpenSubtitles 2018, CC BY-SA 4.0. Motor Rust y distancia de Levenshtein.</p>
 </details></main>
 <script>
-const {data,profile,count,total,queries,reps}=/*RESULTADOS*/;
+const {data,methods,profile,count,total,queries,reps}=/*RESULTADOS*/;
 const el=id=>document.getElementById(id),fmt=x=>x==null?'—':x.toLocaleString('es-MX',{maximumFractionDigits:4});
+const ids=Object.keys(methods),colors=['#257de0','#f47230','#00b894','#f2a600','#ee7fac'];
+const shapes=['<circle r="5"/>','<rect width="9" height="9" x="-4.5" y="-4.5"/>','<path d="M0 -6L6 5H-6Z"/>','<path d="M0 -6.5L6.5 0L0 6.5L-6.5 0Z"/>','<path d="M0 6L6 -5H-6Z"/>'];
+el('legend').innerHTML=ids.map((m,k)=>'<span><svg viewBox="-7 -7 14 14" fill="'+colors[k]+'">'+shapes[k]+'</svg>'+methods[m]+'</span>').join('');
 const label=r=>r.modo==='radio'?'Radio '+r.valor:r.valor+'-NN';
 el('status').textContent='Perfil '+profile+' · '+fmt(count)+' de '+fmt(total)+' bloques · '+fmt(queries)+' consultas por idioma · '+reps+' repeticiones';
 function options(id,values){
@@ -59,10 +64,11 @@ function draw(){
   const series=group.filter(r=>label(r)===el('mode').value);
   const metric=el('metric').value,qps=metric==='qps',unit=qps?'consultas/s':'ms';
   const get=(r,key)=>r[key+'_'+metric+(qps?'':'_ms')];
-  const points=series.map(r=>[get(r,'barrido'),get(r,'bkt')]);
-  const wins=points.filter(([a,b])=>qps?b>a:b<a).length;
+  const points=series.map(r=>ids.map(m=>get(r,m)));
+  const best=points.map(p=>qps?Math.max(...p):Math.min(...p));
+  const wins=ids.map((m,k)=>[methods[m],points.filter((p,i)=>p[k]===best[i]).length]).filter(([,c])=>c);
   el('heading').textContent=el('metric').selectedOptions[0].text+' · '+el('mode').value;
-  el('summary').textContent='El BKT gana en '+wins+' de '+series.length+' tamaños medidos. '+(qps?'Más es mejor.':'Menos es mejor.');
+  el('summary').textContent='Mejor valor por tamaño · '+wins.map(([m,c])=>m+' en '+c+' de '+series.length).join(', ')+'. '+(qps?'Más es mejor.':'Menos es mejor.');
   const svg=el('plot'),w=Math.max(270,svg.clientWidth),h=270,left=w<500?53:76,right=w-24;
   const low=Math.floor(Math.log10(Math.max(0.0001,Math.min(...points.flat()))));
   const high=Math.max(low+1,Math.ceil(Math.log10(Math.max(...points.flat()))));
@@ -78,17 +84,19 @@ function draw(){
     const n=r.n===1000000?'1 M':r.n/1000+'k';
     out+='<text x="'+x(i)+'" y="'+(249+(w<500&&i%2?15:0))+'" text-anchor="middle">'+n+'</text>';
   });
-  ['#65748d','#1765d6'].forEach((color,k)=>{
+  colors.forEach((color,k)=>{
     out+='<polyline fill="none" stroke="'+color+'" stroke-width="2.5" points="'+points.map((p,i)=>x(i)+','+y(p[k])).join(' ')+'"/>';
     points.forEach((p,i)=>{
-      const marker=k?'<rect width="9" height="9" x="-4.5" y="-4.5"/>':'<circle r="5"/>';
-      out+='<g transform="translate('+x(i)+' '+y(p[k])+')" fill="'+color+'"><title>'+fmt(p[k])+' '+unit+'</title>'+marker+'</g>';
+      out+='<g transform="translate('+x(i)+' '+y(p[k])+')" fill="'+color+'" stroke="white" stroke-width="1"><title>'+methods[ids[k]]+' · '+fmt(p[k])+' '+unit+'</title><circle r="12" fill="transparent" stroke="none"/>'+shapes[k]+'</g>';
     });
   });
   svg.innerHTML=out;
   el('axis').textContent='Eje vertical logarítmico en '+unit+'. Cada paso horizontal representa un tamaño de vocabulario.';
-  el('head').innerHTML='<tr>'+['Palabras','Barrido · '+unit,'BKT · '+unit,'Distancias evitadas','Construcción · ms','Índice · MiB','Semillas'].map(t=>'<th>'+t+'</th>').join('')+'</tr>';
-  el('rows').innerHTML=series.map((r,i)=>'<tr>'+[fmt(r.n),...points[i].map(fmt),fmt(r.evitadas_pct)+' %',fmt(r.construir_ms),fmt(r.indice_mib),r.semillas].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+  el('head').innerHTML='<tr>'+['Palabras',...ids.map(m=>methods[m]+' · '+unit),...ids.slice(1).map(m=>'% dist. '+methods[m]),'Semillas'].map(t=>'<th>'+t+'</th>').join('')+'</tr>';
+  el('rows').innerHTML=series.map((r,i)=>'<tr>'+[fmt(r.n),...points[i].map(v=>v===best[i]?'<b>'+fmt(v)+'</b>':fmt(v)),...ids.slice(1).map(m=>fmt(r[m+'_distancias_pct'])+' %'),r.semillas].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+  const built=ids.filter(m=>series.length&&m+'_construir_ms' in series[0]);
+  el('buildHead').innerHTML='<tr><th>Palabras</th>'+built.map(m=>'<th>'+methods[m]+' · ms</th><th>MiB</th><th>Amortización</th>').join('')+'</tr>';
+  el('buildRows').innerHTML=series.map(r=>'<tr><td>'+fmt(r.n)+'</td>'+built.map(m=>['construir_ms','indice_mib','amortizacion'].map(c=>'<td>'+fmt(r[m+'_'+c])+'</td>').join('')).join('')+'</tr>').join('');
 }
 options('lang',[...new Set(data.map(r=>r.idioma))].sort().reverse().map(v=>[v,v==='es'?'Español':'Inglés']));
 if(data.length){
