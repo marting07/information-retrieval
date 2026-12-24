@@ -78,7 +78,7 @@ de la fase 1 permanece intacto.
 | `build_ns` | Lote | Tiempo de construcción en nanosegundos, excluida la lectura del diccionario. |
 | `build_evaluations` | Lote | Distancias calculadas durante la inserción. |
 | `nodes` | Lote | Número de cadenas distintas. |
-| `index_bytes` | Lote | Capacidad reservada para nodos, aristas e identificadores duplicados. Excluye diccionario, asignador y memoria temporal. |
+| `index_bytes` | Lote | Capacidad reservada para nodos, aristas, identificadores y la copia contigua de las palabras. Excluye diccionario, asignador y memoria temporal. |
 | `pruned_branches` | Consulta | Subárboles excluidos por su cota, contados una sola vez. |
 
 Las columnas se añaden en este orden incluso para una consulta sin resultados.

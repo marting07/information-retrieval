@@ -171,10 +171,41 @@ devolvieron los mismos vecinos y los dos árboles evaluaron las mismas distancia
 Desordenar el barrido basta para hacerlo unas cinco veces más lento. Ordenar la
 memoria del árbol lo vuelve unas siete veces más rápido sin cambiar qué nodos
 visita. La poda y la medición son correctas. El defecto está en la disposición
-de los datos del [BKT](../../src/bkt.rs), que se corrige en una entrega aparte.
-Hasta repetir la matriz con esa corrección, estos tiempos no sirven para
-recomendar cuándo preferir el barrido. El FQT también guarda nodos separados
+de los datos del BKT del estudio. Hasta repetir la matriz con la
+[corrección](#corrección-del-árbol), estos tiempos no sirven para recomendar
+cuándo preferir el barrido. El FQT también guarda nodos separados
 y falta comprobar si le ocurre lo mismo.
+
+## Corrección del árbol
+
+El [BKT](../../src/bkt.rs) actual inserta igual que antes y luego compacta. Guarda
+los nodos en preorden, con palabras, registros y aristas en vectores contiguos.
+Conserva las aristas y el orden entre hermanos, así que visita los mismos nodos.
+
+Comparamos ambos motores con un millón de formas, la semilla 1729 y las primeras
+100 consultas de evaluación, sin repeticiones, en el servidor Xeon. Coincidieron
+los vecinos, las distancias evaluadas y las ramas podadas de cada consulta.
+Medianas en ms.
+
+| Consulta | Español, barrido | BKT del estudio | BKT compacto | Inglés, barrido | BKT del estudio | BKT compacto |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Radio 0 | 101,8 | 0,005 | 0,005 | 98,6 | 0,006 | 0,004 |
+| Radio 1 | 85,8 | 11,7 | 1,7 | 75,6 | 14,6 | 2,0 |
+| Radio 2 | 131,3 | 143,4 | 19,6 | 75,7 | 182,6 | 23,9 |
+| Radio 3 | 115,7 | 333,3 | 41,8 | 78,7 | 378,5 | 52,9 |
+| 1 vecino | 72,2 | 1,6 | 0,15 | 99,6 | 1,8 | 0,28 |
+| 5 vecinos | 82,3 | 18,0 | 3,3 | 85,0 | 30,0 | 8,8 |
+| 10 vecinos | 82,9 | 84,2 | 11,0 | 73,3 | 106,1 | 17,2 |
+| 20 vecinos | 95,8 | 172,8 | 18,4 | 93,7 | 200,1 | 30,9 |
+
+El árbol compacto gana en las 16 combinaciones, también en el p95. El índice pasa
+de 88 a unos 77 MiB aunque ahora incluye una copia de las palabras. Construirlo
+tardó entre 3,2 y 4,7 s, frente a entre 2,8 y 4,2 s antes. El servidor es compartido
+y sus tiempos varían, como muestra la columna del barrido. Con 100 000 formas y
+radio 3 en español la mediana del barrido fue menor, 6,2 frente a 9,1 ms.
+
+Falta repetir la matriz en el equipo del estudio. El cambio de motor cambia la
+firma del protocolo, por lo que hace falta una base nueva.
 
 ## Comprobación y límites
 
