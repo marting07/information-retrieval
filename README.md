@@ -136,22 +136,25 @@ python3 -B -m laboratorio.corpus ../corpus-3b --descargar
 python3 -B -m laboratorio.experimento_corpus ./target/release/proximidad ../corpus-3b results/fase3b1
 ```
 
-## Fase 3b.2 · Escalabilidad y reanudación
+## Fase 3b.2 · Escalabilidad
 
-El [estudio de escalabilidad](docs/fase3b2/README.md) compara barrido y BKT con
-los corpus de la fase anterior. Para empezar con dos bloques y consultar el avance
-sin medir de nuevo, ejecuta
+El [estudio de escalabilidad](docs/fase3b2/README.md) comparó barrido y BKT con 5 600
+bloques reanudables. También hay un [piloto de los siete tamaños](docs/fase3b2/piloto.md).
+
+## Fase 3b.3 · Comparar los métodos exactos
+
+La [fase 3b.3](docs/fase3b3/README.md) repite la matriz con barrido, barrido filtrado, BKT y
+FQA. Para empezar con dos bloques y consultar el avance sin medir de nuevo, ejecuta
 
 ```sh
-python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/completo.sqlite --limite 2
-python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/completo.sqlite --estado --informe results/escala
+python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/metodos.sqlite --limite 2
+python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/metodos.sqlite --estado --informe results/metodos
 ```
 
 Repite la primera orden para continuar. Cada límite cuenta bloques nuevos.
-Sin límite, el proceso recorre todo lo pendiente y puede tardar horas.
-Abre `results/escala/escala.html` para ver las series terminadas. El primer
-punto del perfil completo aparece al confirmar diez bloques. También hay un
-[piloto independiente de los siete tamaños](docs/fase3b2/piloto.md).
+Sin límite, el proceso recorre todo lo pendiente y puede tardar cerca de un día.
+Abre `results/metodos/escala.html` para ver las series terminadas. El primer
+punto del perfil completo aparece al confirmar diez bloques.
 
 ## Verificación local
 

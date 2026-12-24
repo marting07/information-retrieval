@@ -46,8 +46,9 @@ class Escala(unittest.TestCase):
                 escala.abrir(db, escala.identidad(motor, self.plan))
 
     def test_interrumpir_reabrir_reanudar_y_detectar_corrupcion(self):
-        bloque = dict(medidas=[[20, 10, 3, 2], [60, 30, 9, 4]], rss_max_bytes=None,
-                      construccion_ns=61, construccion_distancias=30, indice_bytes=50)
+        bloque = dict(medidas=[[20, 30, 40, 15, 10, 3, 9, 6, 8, 6], [60, 30, 40, 15, 30, 9, 9, 6, 8, 6]],
+                      rss_max_bytes=None, orden=list(escala.METODOS), indices={
+                          "bkt": [61, 30, 50], "fqa16": [61, 480, 50], "fqa24": [61, 720, 50]})
         corpus = {"es": (self.palabras, [], [])}
         with patch.object(escala, "preparar", return_value=corpus), \
                 patch.object(escala, "medir", side_effect=[bloque, KeyboardInterrupt, bloque]) as medir, \
@@ -68,8 +69,10 @@ class Escala(unittest.TestCase):
                 self.assertEqual(len(datos), 2)
                 self.assertEqual(anterior.items() <= datos.items(), True)
                 fila, = resumir(self.plan, datos)
-                self.assertEqual(fila["evitadas_pct"], 80)
-                self.assertEqual(fila["amortizacion"], 4)
+                self.assertEqual(fila["barrido_distancias_pct"], 100)
+                self.assertEqual(fila["filtrado_distancias_pct"], 50)
+                self.assertEqual(fila["bkt_distancias_pct"], 20)
+                self.assertEqual([fila[f"{m}_amortizacion"] for m in ("bkt", "fqa16", "fqa24")], [4, 2, 2])
                 self.assertEqual(fila["observaciones"], 4)
                 generar(self.ruta, "prueba", self.plan, datos)
                 self.assertIn("2 de 2", (self.ruta / "informe.md").read_text())

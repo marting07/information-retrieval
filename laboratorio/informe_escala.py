@@ -7,6 +7,11 @@ from pathlib import Path
 from collections import defaultdict
 from statistics import mean, median
 
+from laboratorio.escala import METODOS
+
+NOMBRES = {"barrido": "Barrido", "filtrado": "Barrido filtrado", "bkt": "BKT",
+           "fqa16": "FQA 16", "fqa24": "FQA 24"}
+
 
 def latencia(ns):
     tiempos = sorted(ns)
@@ -25,24 +30,22 @@ def resumir(plan, registros):
         if len(bloques) * plan.bloque == plan.consultas:
             series[tuple(clave)].extend(bloques)
     for (n, idioma, modo, valor), bloques in sorted(series.items()):
-        medidas = [fila for b in bloques for fila in b["medidas"]]
-        ref, bkt, dist, ramas = zip(*medidas, strict=True)
-        t0, p0, q0 = latencia(ref)
-        t1, p1, q1 = latencia(bkt)
-        costo = mean(b["construccion_ns"] for b in bloques)
-        ahorro = mean(ref) - mean(bkt)
-        yield dict(
-            n=n, idioma=idioma, modo=modo, valor=valor,
-            semillas=len(bloques) * plan.bloque // plan.consultas, observaciones=len(ref),
-            barrido_p50_ms=t0, barrido_p95_ms=p0, bkt_p50_ms=t1, bkt_p95_ms=p1,
-            razon_p50=round(median(ref)/median(bkt), 3) if median(bkt) else None,
-            barrido_qps=q0, bkt_qps=q1, distancias=round(mean(dist), 2),
-            evitadas_pct=round(100 * (1 - mean(dist)/n), 2), ramas=round(mean(ramas), 2),
-            construir_ms=round(costo/1e6, 3),
-            construir_distancias=round(mean(b["construccion_distancias"] for b in bloques), 2),
-            indice_mib=round(mean(b["indice_bytes"] for b in bloques)/2**20, 3),
-            amortizacion=math.ceil(costo/ahorro) if ahorro > 0 else None,
-        )
+        columnas = list(zip(*(fila for b in bloques for fila in b["medidas"]), strict=True))
+        r = dict(n=n, idioma=idioma, modo=modo, valor=valor,
+                 semillas=len(bloques) * plan.bloque // plan.consultas, observaciones=len(columnas[0]))
+        for j, m in enumerate(METODOS):
+            tiempos, distancias = columnas[2*j:2*j+2]
+            r[f"{m}_p50_ms"], r[f"{m}_p95_ms"], r[f"{m}_qps"] = latencia(tiempos)
+            r[f"{m}_distancias_pct"] = round(100 * mean(distancias) / n, 2)
+        for m in bloques[0]["indices"]:
+            costo, calculos, memoria = map(mean, zip(*(b["indices"][m] for b in bloques), strict=True))
+            # La amortización se mide contra el rival sin índice más rápido.
+            ahorro = min(mean(columnas[0]), mean(columnas[2])) - mean(columnas[2*list(METODOS).index(m)])
+            r[f"{m}_construir_ms"] = round(costo / 1e6, 3)
+            r[f"{m}_construir_distancias"] = round(calculos, 2)
+            r[f"{m}_indice_mib"] = round(memoria / 2**20, 3)
+            r[f"{m}_amortizacion"] = math.ceil(costo / ahorro) if ahorro > 0 else None
+        yield r
 
 
 def generar(destino, perfil, plan, registros):
@@ -55,15 +58,15 @@ def generar(destino, perfil, plan, registros):
         f"# Escalabilidad · perfil {perfil} · resultado {estado}", "",
         f"Bloques confirmados {len(registros)} de {total}. Cada fila incluye solo semillas con "
         f"las {plan.consultas} consultas y {plan.repeticiones} repeticiones terminadas.",
-        "Las latencias están en ms. La razón divide la mediana del barrido entre la del BKT. "
-        "Valores superiores a 1 favorecen al árbol. El ahorro mide distancias evitadas.", "",
+        "Cada celda da la mediana y el p95 en ms, y el porcentaje medio de distancias respecto a N. "
+        "En negritas, la menor mediana de la fila.", "",
     ]
     if rss:
         lineas.extend([f"Máximo residente observado en procesos del motor hasta el último bloque "
                        f"confirmado de cada ejecución · {rss / 2**20:.2f} MiB.", ""])
     lineas.extend([
-        "| N | Idioma | Consulta | Semillas | Barrido p50 | p95 | BKT p50 | p95 | Razón | Ahorro |",
-        "| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| N | Idioma | Consulta | Semillas | " + " | ".join(NOMBRES[m] for m in METODOS) + " |",
+        "| ---: | --- | --- | ---: |" + " ---: |" * len(METODOS),
     ])
     with (destino / "resumen.csv").open("w", encoding="utf-8", newline="") as f:
         if filas:
@@ -71,13 +74,18 @@ def generar(destino, perfil, plan, registros):
             escritor.writeheader()
             escritor.writerows(filas)
     for r in filas:
-        lineas.append(
-            "| {n} | {idioma} | {modo} {valor} | {semillas} | {barrido_p50_ms} | {barrido_p95_ms} | "
-            "{bkt_p50_ms} | {bkt_p95_ms} | {razon_p50} | {evitadas_pct} % |".format(**r))
+        menor = min(r[f"{m}_p50_ms"] for m in METODOS)
+        celdas = []
+        for m in METODOS:
+            p50 = r[f"{m}_p50_ms"]
+            celdas.append(f"{f'**{p50}**' if p50 == menor else p50} / {r[f'{m}_p95_ms']} · "
+                          f"{r[f'{m}_distancias_pct']} %")
+        lineas.append(f"| {r['n']} | {r['idioma']} | {r['modo']} {r['valor']} | {r['semillas']} | "
+                      + " | ".join(celdas) + " |")
     if not filas:
         lineas.extend(["", "Aún no hay series completas."])
     (destino / "informe.md").write_text("\n".join(lineas) + "\n", encoding="utf-8")
     plantilla = Path(__file__).with_name("escala.html").read_text(encoding="utf-8")
-    contenido = json.dumps(dict(data=filas, profile=perfil, count=len(registros), total=total,
+    contenido = json.dumps(dict(data=filas, methods=NOMBRES, profile=perfil, count=len(registros), total=total,
                                 queries=plan.consultas, reps=plan.repeticiones)).replace("<", r"\u003c")
     (destino / "escala.html").write_text(plantilla.replace("/*RESULTADOS*/", contenido), encoding="utf-8")

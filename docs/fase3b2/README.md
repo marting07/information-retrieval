@@ -17,6 +17,9 @@ el barrido se deben a esa implementación, no al algoritmo, como explica el
 
 ## Reproducir o continuar
 
+Estas órdenes corresponden al [código de la medición](https://github.com/marting07/information-retrieval/commit/35da366f925c4e4da70f7803c685b537276f846e).
+El programa actual ejecuta el protocolo de la [fase 3b.3](../fase3b3/README.md), con otra base.
+
 Desde la raíz del proyecto, prepara los [corpus de la fase 3b.1](../fase3b1/README.md)
 de FrequencyWords de Hermit Dave, OpenSubtitles 2018, bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Para los datos y las bases SQLite selecciona carpetas locales externas al repositorio.
@@ -216,7 +219,7 @@ En el servidor Xeon, más ruidoso, el árbol compacto también ganó en todas la
 combinaciones de un millón. Con 100 000 formas, radio 3 y español la mediana del
 barrido fue menor, 6,2 frente a 9,1 ms.
 
-Falta repetir la matriz completa. El cambio de motor cambia la
+La [fase 3b.3](../fase3b3/README.md) repite la matriz. El cambio de motor cambia la
 firma del protocolo, por lo que hace falta una base nueva.
 
 ## Comprobación y límites

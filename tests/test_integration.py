@@ -54,18 +54,23 @@ class Busqueda(unittest.TestCase):
                 comparar(MOTOR, self.path, ["casa", "cosa"], modo, valor, False, n=4)
 
     def test_escala_radio_cero_y_vecinos(self):
-        from laboratorio.escala import Plan, medir
+        from laboratorio.escala import METODOS, Plan, medir
 
+        # El FQA 24 necesita al menos 24 formas distintas.
+        with self.path.open("a", encoding="utf-8") as f:
+            f.writelines(f"relleno{chr(97 + i)}\n" for i in range(26))
         plan = Plan(bloque=2)
         for modo, valor in (("radio", 0), ("radio", 2), ("knn", 3)):
-            tarea = (4, 17, "es", modo, valor, 0)
+            tarea = (30, 17, "es", modo, valor, 0)
             entradas = (["cosa", "osa"], ["casa", "csa"])
-            for primero in (False, True):
-                dato = medir(MOTOR, self.path, tarea, entradas, plan, primero)
-                self.assertEqual(len(dato["medidas"]), 6)
+            for turno, primero in enumerate(METODOS):
+                dato = medir(MOTOR, self.path, tarea, entradas, plan, turno)
+                self.assertEqual(dato["orden"][0], primero)
+                self.assertEqual(set(dato["indices"]), {"bkt", "fqa16", "fqa24"})
+                self.assertEqual([len(f) for f in dato["medidas"]], [2 * len(METODOS)] * 6)
                 self.assertNotIn("casa", str(dato))
                 with self.assertRaises(ValueError):
-                    medir(MOTOR, self.path, tarea, ([], ["casa", "cosa"]), plan, primero)
+                    medir(MOTOR, self.path, tarea, ([], ["casa", "cosa"]), plan, turno)
 
     def test_radio_y_vecinos_con_empate(self):
         from laboratorio.buscar import Vecino
