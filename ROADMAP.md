@@ -17,7 +17,7 @@ comparar los permutantes con los índices exactos. La [fase 3b.2](docs/fase3b2/R
 estudia siete tamaños con resultados incrementales. Hay un [piloto completo](docs/fase3b2/piloto.md)
 y un [estudio completo](docs/fase3b2/resultados.md) de cinco semillas. Los tiempos
 del BKT están lastrados por la [disposición de sus datos en memoria](docs/fase3b2/README.md#por-qué-ganaba-el-barrido).
-Falta corregirla y repetir la matriz.
+El árbol ya se compacta. Falta repetir la matriz.
 
 ## Palabras
 

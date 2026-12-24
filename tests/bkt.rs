@@ -96,6 +96,26 @@ fn matches_scan_across_insertion_orders_and_cutoffs() {
 }
 
 #[test]
+fn nodes_are_stored_in_preorder_with_original_edges() {
+    let dictionary = Dictionary::from_text("aaaa\naaab\naabb\nabbb\naaac\naaab");
+    let nodes = BkTree::new(&dictionary).layout();
+    let records: Vec<_> = nodes.iter().map(|n| n.records.clone()).collect();
+    let children: Vec<_> = nodes.iter().map(|n| n.children.clone()).collect();
+    // aaac cuelga de aaab y se insertó después que aabb. En preorden la precede.
+    assert_eq!(records, [vec![1], vec![2, 6], vec![5], vec![3], vec![4]]);
+    assert_eq!(
+        children,
+        [
+            vec![(1, 1), (2, 3), (3, 4)],
+            vec![(1, 2)],
+            vec![],
+            vec![],
+            vec![]
+        ]
+    );
+}
+
+#[test]
 fn empty_and_single_entry_dictionaries() {
     for text in ["", "\n", "palabra"] {
         let dictionary = Dictionary::from_text(text);

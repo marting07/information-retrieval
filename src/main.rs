@@ -40,7 +40,7 @@ enum Method {
 
 enum Index<'a> {
     Scan,
-    Bkt(BkTree<'a>),
+    Bkt(BkTree),
     Fqt(FqTree<'a>),
     Perm(PermutationIndex<'a>, NonZeroUsize),
 }

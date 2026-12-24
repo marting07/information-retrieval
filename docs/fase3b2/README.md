@@ -171,10 +171,53 @@ devolvieron los mismos vecinos y los dos árboles evaluaron las mismas distancia
 Desordenar el barrido basta para hacerlo unas cinco veces más lento. Ordenar la
 memoria del árbol lo vuelve unas siete veces más rápido sin cambiar qué nodos
 visita. La poda y la medición son correctas. El defecto está en la disposición
-de los datos del [BKT](../../src/bkt.rs), que se corrige en una entrega aparte.
-Hasta repetir la matriz con esa corrección, estos tiempos no sirven para
-recomendar cuándo preferir el barrido. El FQT también guarda nodos separados
+de los datos del BKT del estudio. Hasta repetir la matriz con la
+[corrección](#corrección-del-árbol), estos tiempos no sirven para recomendar
+cuándo preferir el barrido. El FQT también guarda nodos separados
 y falta comprobar si le ocurre lo mismo.
+
+## Corrección del árbol
+
+El [BKT](../../src/bkt.rs) actual inserta igual que antes y luego compacta. Guarda
+los nodos en preorden, con palabras, registros y aristas en vectores contiguos.
+Conserva las aristas y el orden entre hermanos, así que visita los mismos nodos.
+
+Comparamos ambos motores en el equipo del estudio, con la semilla 1729 y las
+primeras 100 consultas de evaluación, sin repeticiones. Coincidieron los vecinos,
+las distancias evaluadas y las ramas podadas de cada consulta. Esta tabla da la
+mediana y el p95 en ms para un millón de formas.
+
+| Idioma | Consulta | Barrido | BKT del estudio | BKT compacto |
+| --- | --- | ---: | ---: | ---: |
+| es | Radio 0 | 61,7 / 87,7 | 0,0029 / 0,0043 | 0,0085 / 0,0160 |
+| es | Radio 1 | 61,6 / 85,7 | 4,83 / 7,95 | 1,12 / 1,76 |
+| es | Radio 2 | 61,4 / 85,7 | 70,3 / 90,2 | 12,8 / 17,3 |
+| es | Radio 3 | 61,8 / 85,7 | 169,5 / 197,4 | 32,3 / 39,1 |
+| es | 1 vecino | 62,0 / 85,7 | 0,45 / 29,7 | 0,12 / 7,90 |
+| es | 5 vecinos | 61,9 / 89,5 | 8,74 / 93,2 | 1,82 / 20,6 |
+| es | 10 vecinos | 61,9 / 86,4 | 38,5 / 129,2 | 8,39 / 27,8 |
+| es | 20 vecinos | 61,0 / 89,7 | 73,1 / 176,9 | 13,8 / 38,7 |
+| en | Radio 0 | 58,6 / 81,5 | 0,0029 / 0,0043 | 0,0028 / 0,0102 |
+| en | Radio 1 | 57,7 / 83,0 | 6,92 / 11,2 | 1,60 / 2,18 |
+| en | Radio 2 | 58,6 / 81,2 | 87,4 / 118,3 | 16,0 / 19,9 |
+| en | Radio 3 | 57,8 / 83,1 | 198,9 / 233,2 | 36,0 / 40,8 |
+| en | 1 vecino | 57,9 / 80,6 | 0,73 / 13,7 | 0,17 / 3,04 |
+| en | 5 vecinos | 58,2 / 81,5 | 15,3 / 106,9 | 2,91 / 21,1 |
+| en | 10 vecinos | 59,0 / 81,6 | 58,1 / 132,6 | 13,1 / 31,6 |
+| en | 20 vecinos | 57,9 / 80,8 | 99,5 / 181,9 | 17,9 / 39,6 |
+
+El árbol compacto gana en las 16 combinaciones, en mediana y p95, y también en las
+16 de 100 000 formas. Allí la ventaja menor aparece con radio 3, 5,76 frente a
+4,09 ms en español. El índice de un millón pasa de unos 88 a entre 76 y 78 MiB
+aunque ahora incluye una copia de las palabras. Construirlo tarda entre 11 y 12 %
+más, cerca de 1,5 s. Con radio 0 algunos tiempos suben unos microsegundos.
+
+En el servidor Xeon, más ruidoso, el árbol compacto también ganó en todas las
+combinaciones de un millón. Con 100 000 formas, radio 3 y español la mediana del
+barrido fue menor, 6,2 frente a 9,1 ms.
+
+Falta repetir la matriz completa. El cambio de motor cambia la
+firma del protocolo, por lo que hace falta una base nueva.
 
 ## Comprobación y límites
 
