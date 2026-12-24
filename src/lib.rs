@@ -4,9 +4,11 @@
 pub mod trace;
 use trace::{Action, Step};
 mod bkt;
+mod fqa;
 mod fqt;
 mod permutants;
 pub use bkt::{BkResults, BkTree};
+pub use fqa::{FqArray, FqaResults};
 pub use fqt::{FqResults, FqTree};
 pub use permutants::{PermutationIndex, PermutationResults, PermutationTrace};
 

@@ -1,7 +1,7 @@
 //! Búsqueda exacta o aproximada por líneas UTF-8 y demostración del transporte.
 #![forbid(unsafe_code)]
 
-use proximidad::{BkTree, Dictionary, FqTree, PermutationIndex, Search};
+use proximidad::{BkTree, Dictionary, FqArray, FqTree, PermutationIndex, Search};
 use std::env;
 use std::io::{self, BufRead, Write};
 use std::num::NonZeroUsize;
@@ -36,6 +36,7 @@ enum Method {
     Bkt,
     Fqt(NonZeroUsize),
     Fhfqt(usize),
+    Fqa(usize),
     Perm(NonZeroUsize, NonZeroUsize),
 }
 
@@ -44,6 +45,7 @@ enum Index<'a> {
     Filtered,
     Bkt(BkTree),
     Fqt(FqTree<'a>),
+    Fqa(FqArray),
     Perm(PermutationIndex<'a>, NonZeroUsize),
 }
 
@@ -63,6 +65,10 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
         Method::Bkt => Index::Bkt(BkTree::new(&dictionary)),
         Method::Fhfqt(height) => Index::Fqt(
             FqTree::fixed_height(&dictionary, height)
+                .map_err(|msg| io::Error::new(io::ErrorKind::InvalidInput, msg))?,
+        ),
+        Method::Fqa(height) => Index::Fqa(
+            FqArray::new(&dictionary, height)
                 .map_err(|msg| io::Error::new(io::ErrorKind::InvalidInput, msg))?,
         ),
         Method::Fqt(capacity) => Index::Fqt(FqTree::new(&dictionary, capacity)),
@@ -87,6 +93,15 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
                 t.build_evaluations(),
                 t.node_count(),
                 t.allocated_bytes()
+            ),
+        ),
+        Index::Fqa(t) => (
+            ",build_ns,build_evaluations,index_bytes,levels,candidates",
+            format!(
+                ",{build_ns},{},{},{}",
+                t.build_evaluations(),
+                t.allocated_bytes(),
+                t.level_count()
             ),
         ),
         Index::Fqt(t) => (
@@ -137,6 +152,14 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
                     found.results,
                     start.elapsed().as_nanos(),
                     format!("{index_stats},{}", found.pruned_branches),
+                )
+            }
+            Index::Fqa(index) => {
+                let found = index.search(&query, mode);
+                (
+                    found.results,
+                    start.elapsed().as_nanos(),
+                    format!("{index_stats},{}", found.candidates),
                 )
             }
             Index::Fqt(tree) => {
@@ -195,6 +218,13 @@ fn main() -> ExitCode {
             };
             (Method::Fhfqt(height), tail)
         }
+        [flag, size, tail @ ..] if flag == "--fqa" => {
+            let Ok(height) = size.parse() else {
+                eprintln!("La altura del FQA debe ser un entero no negativo.");
+                return ExitCode::from(2);
+            };
+            (Method::Fqa(height), tail)
+        }
         [flag, count, budget, tail @ ..] if flag == "--permutantes" => {
             let (Ok(p), Ok(b)) = (count.parse(), budget.parse()) else {
                 eprintln!("Se requieren cantidades positivas de permutantes y candidatos.");
@@ -227,7 +257,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --permutantes P B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }
