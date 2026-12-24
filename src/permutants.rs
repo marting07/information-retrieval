@@ -27,7 +27,7 @@ pub struct PermutationResults {
 pub struct PermutationTrace {
     pub steps: Vec<Step>,
     pub query_ranks: Vec<usize>,
-    /// Pares (identificador de línea, suma de diferencias de posición).
+    /// Pares (identificador de línea, suma de diferencias de posición al cuadrado).
     pub scores: Vec<(usize, usize)>,
 }
 
@@ -43,8 +43,9 @@ fn positions(distances: &[usize], out: &mut [usize]) {
     }
 }
 
-fn footrule(a: &[usize], b: &[usize]) -> usize {
-    a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).sum()
+/// Rho de Spearman sin raíz ni normalización, que no cambian el orden.
+fn rho(a: &[usize], b: &[usize]) -> usize {
+    a.iter().zip(b).map(|(x, y)| x.abs_diff(*y).pow(2)).sum()
 }
 
 impl<'a> PermutationIndex<'a> {
@@ -151,8 +152,8 @@ impl<'a> PermutationIndex<'a> {
         positions(&distances, &mut ranks);
         let mut shortlist = Candidates::new(Search::Nearest(budget));
         for id in 1..=self.slots.len() {
-            // La suma es menor que P², que cabe al haber reservado N × P con P ≤ N.
-            let score = footrule(&ranks, self.ranks(id).unwrap());
+            // La suma es menor que P³. La matriz N × P con P ≤ N agota antes la memoria.
+            let score = rho(&ranks, self.ranks(id).unwrap());
             shortlist.offer(Hit {
                 id,
                 distance: score,

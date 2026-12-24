@@ -20,8 +20,8 @@ tres vecinos, tres referencias y tres candidatos.
    **gata** (3) y **pato** (1). La franja azul muestra el orden de la
    consulta, **pato → gato → gata**.
 2. En el paso 4 se comparan las siete filas. Las celdas naranjas marcan
-   referencias que cambian de posición. La columna **ΣΔ** suma los
-   desplazamientos absolutos. Menor suma implica mayor prioridad.
+   referencias que cambian de posición. La columna **ΣΔ²** suma los
+   cuadrados de los desplazamientos. Menor suma implica mayor prioridad.
 3. Los pasos 5 a 7 verifican **pato**, **perro** y **palo**. Pulsa una fila
    elegida para ir a su verificación. Las tres tienen el mismo orden que
    la consulta, pero sus distancias reales son 1, 3 y 0.
@@ -32,15 +32,15 @@ tres vecinos, tres referencias y tres candidatos.
    palabras](../../ejemplos/animales.txt) contiene **palo**, pero queda
    en el tercer lugar del orden aproximado. Sube a tres para recuperarla.
 
-| Línea | Palabra | Referencias ordenadas | ΣΔ | Levenshtein a palo |
+| Línea | Palabra | Referencias ordenadas | ΣΔ² | Levenshtein a palo |
 | ---: | --- | --- | ---: | ---: |
 | 3 | pato | pato, gato, gata | 0 | 1 |
 | 5 | perro | pato, gato, gata | 0 | 3 |
 | 7 | palo | pato, gato, gata | 0 | 0 |
 | 4 | rato | gato, pato, gata | 2 | 2 |
-| 1 | gato | gato, gata, pato | 4 | 2 |
-| 2 | gata | gata, gato, pato | 4 | 3 |
-| 6 | gota | gata, gato, pato | 4 | 4 |
+| 1 | gato | gato, gata, pato | 6 | 2 |
+| 2 | gata | gata, gato, pato | 8 | 3 |
+| 6 | gota | gata, gato, pato | 8 | 4 |
 
 La última columna permite comprobar el ejercicio completo. El motor consulta
 solo las distancias necesarias. Con B = 3 calcula cinco distancias, tres
@@ -53,11 +53,11 @@ añadir candidatos por otra vía.
 
 Sea rₓ(j) la posición de la referencia j al ordenar sus distancias a x.
 Guardamos las posiciones desde cero en el orden original de las referencias.
-Es la **permutación inversa**. La diferencia entre órdenes es la distancia
-*footrule* de Spearman, F(q,x) = Σⱼ |r_q(j) − rₓ(j)|.
+Es la **permutación inversa**. La diferencia entre órdenes es la Rho de
+Spearman sin raíz, S(q,x) = Σⱼ (r_q(j) − rₓ(j))². Quitar la raíz no cambia el orden.
 
 Para **palo** las posiciones de **gato, gata, pato** son (1, 2, 0).
-Para **gato** son (0, 1, 2). La suma es 1 + 1 + 2 = 4. Una suma cero
+Para **gato** son (0, 1, 2). La suma es 1² + 1² + 2² = 6. Una suma cero
 puede corresponder a palabras diferentes. No permite descartar una rama
 con la garantía de los [árboles métricos](../fase2c/README.md).
 
@@ -69,8 +69,8 @@ para cada línea del diccionario
 para cada consulta
     medir Levenshtein a las P referencias y conservar las distancias
     calcular sus posiciones con el mismo desempate
-    recorrer todas las filas y calcular F
-    conservar las B mejores parejas (F, línea) en un montículo máximo
+    recorrer todas las filas y calcular S
+    conservar las B mejores parejas (S, línea) en un montículo máximo
     recorrer estas parejas de menor a mayor
         reutilizar la distancia si la línea es referencia o calcularla
         aplicar el radio o actualizar el montículo de k vecinos
@@ -84,6 +84,30 @@ radio puede omitir vecinos, aunque cada resultado satisface el radio.
 Con B menor que k se pueden obtener menos de k vecinos. Con B ≥ N se
 recupera la lista exacta. El [contrato](../arquitectura.md#índice-opcional-de-la-fase-3)
 detalla los parámetros y contadores.
+
+### Por qué Rho y no Footrule
+
+[Chávez, Figueroa y Navarro](https://users.dcc.uchile.cl/~gnavarro/ps/tpami07.pdf),
+sección III.B, obtienen peor orden con Footrule, que suma |r_q(j) − rₓ(j)|.
+Las primeras mediciones de esta fase usaban Footrule. Comparamos ambas con 100 000
+formas de la [fase 3b](../fase3b1/README.md), semilla 1729 y 40 consultas por idioma.
+Este es el recall medio, Footrule → Rho.
+
+| Consulta | P | B | Español | Inglés |
+| --- | ---: | ---: | ---: | ---: |
+| 5 vecinos | 16 | 1 000 | 0,620 → 0,615 | 0,575 → 0,590 |
+| 5 vecinos | 16 | 5 000 | 0,765 → 0,800 | 0,790 → 0,790 |
+| 5 vecinos | 32 | 1 000 | 0,770 → 0,820 | 0,720 → 0,745 |
+| 5 vecinos | 32 | 5 000 | 0,935 → 0,940 | 0,895 → 0,890 |
+| Radio 1 | 16 | 1 000 | 0,690 → 0,698 | 0,690 → 0,732 |
+| Radio 1 | 16 | 5 000 | 0,785 → 0,828 | 0,871 → 0,853 |
+| Radio 1 | 32 | 1 000 | 0,840 → 0,905 | 0,829 → 0,887 |
+| Radio 1 | 32 | 5 000 | 0,935 → 0,948 | 0,940 → 0,940 |
+
+Con palabras reales Rho mejora 11 de 16 casos, empata 2 y empeora 3. En cambio, con
+las palabras sintéticas de abajo mejora 10 de 72 combinaciones y empeora 28. Las
+diferencias son pequeñas y las muestras también. Se elige Rho porque el
+objetivo son vocabularios reales.
 
 ## Costo y calidad
 
@@ -112,7 +136,7 @@ cargo build --release --locked --offline
 python3 -B -m laboratorio.experimento_permutantes ./target/release/proximidad results/fase3
 ```
 
-- Revisión `ea1c3af`, Apple M2 Pro, 16 GiB, macOS 26.5.2, Rust 1.100.1
+- Los datos del informe corresponden a la revisión `ea1c3af`, que usaba Footrule, Apple M2 Pro, 16 GiB, macOS 26.5.2, Rust 1.100.1
   en release y Python 3.11.4. Solo bibliotecas estándar.
 - Se usan los prefijos de 256, 1024, 4096 y 16 384 palabras sintéticas del
   [generador de la fase 2a](../../laboratorio/experimento_bkt.py), ocho

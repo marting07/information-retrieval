@@ -233,7 +233,7 @@ class Explorador(unittest.TestCase):
                         self.assertEqual(sorted(fila), list(range(p)))
                     for consulta, (rangos, puntajes) in enumerate(series["order"]):
                         esperado = sorted(
-                            ([i, sum(abs(a-b) for a, b in zip(rangos, fila, strict=True))]
+                            ([i, sum((a-b)**2 for a, b in zip(rangos, fila, strict=True))]
                              for i, fila in enumerate(series["node"], 1)),
                             key=lambda par: (par[1], par[0]),
                         )

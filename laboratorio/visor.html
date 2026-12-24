@@ -148,7 +148,7 @@ svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;strok
 <div class="methods" id="compare"></div>
 </section>
 <details><summary>Cómo leer el recorrido y los contadores</summary>
-<p>En Permutantes, cada palabra ordena las referencias por distancia, de menor a mayor. En los empates gana la referencia que aparece antes en el diccionario. La columna ΣΔ suma los desplazamientos de cada referencia respecto del orden de la consulta. El motor verifica solo los primeros B candidatos y reutiliza las distancias ya calculadas.</p>
+<p>En Permutantes, cada palabra ordena las referencias por distancia, de menor a mayor. En los empates gana la referencia que aparece antes en el diccionario. La columna ΣΔ² suma los cuadrados de los desplazamientos de cada referencia respecto del orden de la consulta. El motor verifica solo los primeros B candidatos y reutiliza las distancias ya calculadas.</p>
 <p>El recall mide qué fracción de los identificadores exactos aparece en el resultado aproximado. Si no hay vecinos exactos queda sin definir. Con un presupuesto menor que k se pueden devolver menos de k vecinos. Las barras cuentan cálculos de Levenshtein, sin sumar las comparaciones de permutaciones.</p>
 <p>Los números sobre las aristas indican la distancia de las palabras de esa rama al pivote. En el FQT y el FHFQT, cada nivel comparte un pivote y las palabras se recuperan en las hojas.</p>
 <p>En el FQT, «Hoja» limita las cadenas distintas por hoja. En el FHFQT, «Altura» fija el número de pivotes de cada ruta. Todas las hojas llegan a ese nivel. Los candidatos son las cadenas distintas comprobadas en las hojas, incluidas las que ya estaban en caché.</p>
@@ -285,7 +285,7 @@ function drawRanks(events){
   refs.forEach(([,kind,id,d],i)=>{
     html+='<button class="'+(index===i?"current":"")+'" data-step="'+i+'">'+escapeHTML(label(id))+' <small>d = '+(index>=i?d:"…")+'</small></button>';
   });
-  html+='</div><div class="permRow head"><span>Palabra</span><span>De más cerca a más lejos</span><span class="score">ΣΔ</span><span class="value">Real</span></div>';
+  html+='</div><div class="permRow head"><span>Palabra</span><span>De más cerca a más lejos</span><span class="score">ΣΔ²</span><span class="value">Real</span></div>';
   const query=corpus.consultas[+$("query").value];
   html+='<button class="permRow query" data-step="'+p+'"><b>'+escapeHTML(query)+'</b>'+(index>=p-1?badges(target,true):'<span>Ordenando referencias…</span>')+'<span></span><span></span></button>';
   const rows=ranked?scores:nodes.map((_,i)=>[i+1,null]);
@@ -295,7 +295,7 @@ function drawRanks(events){
     const style=selected?" selected"+(index===step?" current":""):"";
     html+='<button class="permRow'+style+'" '+(selected?'data-step="'+step+'"':'disabled')+'><b>'+escapeHTML(label(id))+'</b>'+badges(nodes[id-1])+'<span class="score">'+(score??"—")+'</span><span class="value">'+status+'</span></button>';
   });
-  html+='<p class="foot">'+(ranked?"Azul · candidatos elegidos &nbsp; · &nbsp; Naranja · posición distinta &nbsp; · &nbsp; ΣΔ · suma de desplazamientos":"El índice ya guarda el orden de cada palabra. La consulta se calcula ahora.")+'</p>';
+  html+='<p class="foot">'+(ranked?"Azul · candidatos elegidos &nbsp; · &nbsp; Naranja · posición distinta &nbsp; · &nbsp; ΣΔ² · suma de desplazamientos al cuadrado":"El índice ya guarda el orden de cada palabra. La consulta se calcula ahora.")+'</p>';
   $("matrix").innerHTML=html;
   $("matrix").querySelectorAll("[data-step]").forEach(button=>button.onclick=()=>jump(+button.dataset.step));
 }
@@ -395,17 +395,17 @@ function render(){
     case "Anchor":reason="Medir la referencia «"+word+"»";detail="Calculamos Levenshtein para ordenar las referencias. Las distancias quedan en caché para la verificación.";break;
     case "Rank":{
       reason="Ordenar candidatos";
-      detail="Comparamos las "+d+" permutaciones. Gana la menor suma de desplazamientos. En un empate se conserva el orden de entrada.";
+      detail="Comparamos las "+d+" permutaciones. Gana la menor suma de desplazamientos al cuadrado. En un empate se conserva el orden de entrada.";
       formula="Verificar "+$("budget").value+" de "+d+" palabras";break;
     }
     case "Verify":
     case "CachedCandidate":{
       const [target,scores]=series("perm").order[+$("query").value];
       const score=scores[index-target.length-1][1];
-      const delta=target.map((pos,j)=>Math.abs(pos-nodes[id-1][j]));
+      const delta=target.map((pos,j)=>Math.abs(pos-nodes[id-1][j])+"²");
       reason=(kind==="Verify"?"Verificar «":"Reutilizar «")+word+"»";
       detail=(kind==="Verify"?"Medimos la distancia real. ":"Ya medimos esta referencia. ")+verdict;
-      formula="ΣΔ = "+delta.join(" + ")+" = "+score+" · d = "+d;break;
+      formula="ΣΔ² = "+delta.join(" + ")+" = "+score+" · d = "+d;break;
     }
     case "Pivot":reason="Evaluar el pivote «"+word+"»"; detail="Guardamos esta distancia para los demás nodos del nivel."+range;break;
     case "CachedPivot":reason="Compartir el pivote «"+word+"»"; detail="Otra rama ya calculó esta distancia. La reutilizamos sin repetir Levenshtein."+range;break;
