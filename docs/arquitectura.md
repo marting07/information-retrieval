@@ -131,6 +131,22 @@ Cada cadena distinta en una hoja visitada cuenta una vez, aunque tenga
 varios identificadores o quede fuera de la respuesta. Los pivotes consultados
 cuya hoja se descarte quedan fuera de este conteo.
 
+## Índice opcional de la fase 2d
+
+Usa `--fqa H` o `buscar(..., fqa=H)`. La [altura](fase2d/README.md) sigue las reglas de la
+fase 2c. El CSV conserva las ocho columnas del barrido y añade las siguientes
+en orden, disponibles en `Respuesta.fqa`.
+
+| Campo adicional | Alcance | Significado |
+| --- | --- | --- |
+| `build_ns` | Lote | Tiempo de construcción en nanosegundos. |
+| `build_evaluations` | Lote | N × H distancias entre líneas y pivotes. |
+| `index_bytes` | Lote | Capacidad de los vectores persistentes, con la copia de las palabras. |
+| `levels` | Lote | Número de pivotes. Vale cero en un diccionario vacío. |
+| `candidates` | Consulta | Líneas cuya distancia real se calculó. |
+
+Se cumple `evaluations = levels + candidates`.
+
 ## Índice opcional de la fase 3
 
 Usa `--permutantes P B` o `buscar(..., permutantes=(P, B))`. Se requieren

@@ -97,6 +97,16 @@ En radio 1, la altura 1 exige comprobar cinco candidatos y la altura 2 exige
 cuatro. Ambas devuelven **ab**, **aa**, **ac** y **bb**. El [informe de la fase
 2c](docs/fase2c/informe.md) compara candidatos, memoria y latencia.
 
+## Fase 2d · Guardar el árbol como arreglo
+
+El [FQA](docs/fase2d/README.md) contiene lo mismo que el FHFQT en filas ordenadas, sin
+nodos. Usa `--fqa H` con las mismas alturas.
+
+```sh
+printf 'ab\n' | ./target/debug/proximidad --fqa 2 radio 1 ejemplos/fqt.txt
+printf 'ab\n' | python3 -B -m laboratorio.buscar --fqa 2 ./target/debug/proximidad ejemplos/fqt.txt knn 2
+```
+
 ## Fase 3 · Buscar por permutaciones
 
 La opción `--permutantes P B` elige P referencias y verifica hasta B candidatos.

@@ -118,6 +118,27 @@ class BarridoFiltrado(unittest.TestCase):
             buscar(MOTOR, ruta, "radio", 1, ["casa"], filtrado=True, bkt=True)
 
 
+class ArregloFQA(unittest.TestCase):
+    def test_lote_contadores_y_parametros(self):
+        from laboratorio.buscar import buscar
+
+        ruta = MOTOR.parents[2] / "ejemplos/fqt.txt"
+        consultas = ["ab", "zzzz", "", "ab"]
+        for modo, valor in [("radio", 0), ("radio", 1), ("knn", 2)]:
+            referencia = buscar(MOTOR, ruta, modo, valor, consultas)
+            for altura in (0, 2, 5):
+                lote = buscar(MOTOR, ruta, modo, valor, consultas, fqa=altura)
+                self.assertEqual([r.vecinos for r in referencia], [r.vecinos for r in lote])
+                self.assertEqual({r.fqa.niveles for r in lote}, {altura})
+                self.assertEqual(lote[0].fqa.distancias_construccion, 5 * altura)
+        for altura in ("-1", "6", "dos"):
+            p = subprocess.run([MOTOR, "--fqa", altura, "radio", "1", ruta], input=b"ab\n", capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        for opciones in [dict(fqa=-1), dict(fqa=1, bkt=True), dict(fqa=1, fhfqt=1)]:
+            with self.assertRaises(ValueError):
+                buscar(MOTOR, ruta, "radio", 1, ["ab"], **opciones)
+
+
 class ArbolBK(unittest.TestCase):
     def test_lote_y_medidas_de_indice(self):
         from laboratorio.buscar import buscar

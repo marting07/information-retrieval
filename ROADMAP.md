@@ -28,6 +28,7 @@ El árbol ya se compacta. Falta repetir la matriz.
 | 2a | ¿Qué ramas permite descartar la desigualdad triangular? | BKT con aristas de distancia entera. Variar el radio y verificar los resultados frente a la fase 1. |
 | 2b | ¿Cuánto ahorra compartir un pivote por nivel? | FQT. Contar las evaluaciones reutilizadas y comparar con BKT. |
 | 2c | ¿Cómo cambia el costo al fijar la altura? | FHFQT, también llamado FHQT. Variar la profundidad y medir candidatos, memoria y latencia. |
+| 2d | ¿Se puede recorrer el mismo árbol sin guardar sus nodos? | [FQA](docs/fase2d/README.md). Ordenar las distancias a los pivotes y comparar con BKT, FHFQT y barrido filtrado. |
 | 3 | ¿Cuánta calidad se pierde al examinar menos candidatos? | Ordenar permutantes, comparar las permutaciones y recalcular las distancias originales de los candidatos. Graficar recall@k frente al costo. |
 
 Para la fase 1, un diccionario de prueba puede contener `casa`, `casas`, `cosa`
