@@ -1,6 +1,6 @@
 //! Árbol de Burkhard y Keller sobre Levenshtein. Los nodos usan índices
 //! en un vector para evitar recursión incluso en árboles degenerados.
-use super::{Candidates, Dictionary, Hit, Results, Search, distance, queue_children};
+use super::{Candidates, Dictionary, Frontier, Hit, Results, Search, distance, queue_children};
 use crate::trace::{Action, NodeView, Step, capture};
 use std::mem::size_of;
 use std::ops::Range;
@@ -160,9 +160,9 @@ impl BkTree {
         let mut candidates = Candidates::new(mode);
         let mut evaluations = 0;
         let mut pruned_branches = 0;
-        let mut pending = Vec::new();
+        let mut pending = Frontier::new(mode);
         if self.node_count() > 0 {
-            pending.push((0, 0));
+            pending.push(0, 0);
         }
         while let Some((index, lower)) = pending.pop() {
             // El radio k-NN puede haber disminuido desde que se apiló esta rama.

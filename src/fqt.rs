@@ -1,6 +1,6 @@
 //! Árboles de consultas fijas por capacidad (FQT) o altura (FHFQT). Cada nivel comparte un único pivote.
 //! Los objetos, incluidos los pivotes, se recuperan solo desde las hojas.
-use super::{Candidates, Dictionary, Hit, Results, Search, distance, queue_children};
+use super::{Candidates, Dictionary, Frontier, Hit, Results, Search, distance, queue_children};
 use crate::trace::{Action, NodeView, Step, capture};
 use std::collections::HashMap;
 use std::mem::size_of;
@@ -210,11 +210,11 @@ impl<'a> FqTree<'a> {
         let mut candidates = Candidates::new(mode);
         let mut cache = Vec::new();
         let mut row = Vec::new();
-        let mut pending = Vec::new();
+        let mut pending = Frontier::new(mode);
         let (mut pruned_branches, mut pivot_reuses) = (0, 0);
         let (mut leaf_evaluations, mut leaf_reuses) = (0, 0);
         if !self.nodes.is_empty() {
-            pending.push((0, 0));
+            pending.push(0, 0);
         }
         while let Some((index, lower)) = pending.pop() {
             if lower > candidates.radius() {

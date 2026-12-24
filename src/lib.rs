@@ -215,32 +215,83 @@ fn sift_down(heap: &mut [Hit]) {
     }
 }
 
+// Ramas por visitar. Con radio fijo el orden no cambia cuántas se visitan y
+// basta una pila. En k-NN conviene seguir siempre la rama de menor cota de todo
+// el árbol, porque acerca antes el radio a su valor final. Como las cotas son
+// enteras, una cubeta por valor hace de cola de prioridad.
+struct Frontier {
+    nearest: bool,
+    buckets: Vec<Vec<(usize, usize)>>, // (nodo, cota)
+    lowest: usize,
+}
+
+impl Frontier {
+    fn new(mode: Search) -> Self {
+        Self {
+            nearest: matches!(mode, Search::Nearest(_)),
+            buckets: Vec::new(),
+            lowest: 0,
+        }
+    }
+
+    /// La cota de un hijo nunca es menor que la de su padre, así que `lowest` solo crece.
+    fn push(&mut self, node: usize, bound: usize) {
+        let bucket = if self.nearest { bound } else { 0 };
+        if self.buckets.len() <= bucket {
+            self.buckets.resize_with(bucket + 1, Vec::new);
+        }
+        self.buckets[bucket].push((node, bound));
+    }
+
+    /// Con radio fijo, deja arriba el hijo de menor cota para que las trazas
+    /// empiecen por la rama más cercana. En k-NN ya lo garantizan las cubetas.
+    fn raise_best(&mut self, added: usize) {
+        if self.nearest || added == 0 {
+            return;
+        }
+        let stack = &mut self.buckets[0];
+        let last = stack.len() - 1;
+        let first = stack.len() - added;
+        let mut best = first;
+        for i in first..=last {
+            if stack[i].1 < stack[best].1 {
+                best = i;
+            }
+        }
+        stack.swap(best, last);
+    }
+
+    fn pop(&mut self) -> Option<(usize, usize)> {
+        while let Some(bucket) = self.buckets.get_mut(self.lowest) {
+            if let Some(next) = bucket.pop() {
+                return Some(next);
+            }
+            self.lowest += 1;
+        }
+        None
+    }
+}
+
 // Cada arista se etiqueta con la distancia de todos sus descendientes al pivote.
-// Se apila al final el hijo con la cota menor para explorarlo primero.
+// Entre cotas iguales se visita primero lo último que se apiló.
 fn queue_children(
-    pending: &mut Vec<(usize, usize)>,
+    pending: &mut Frontier,
     children: &[(usize, usize)],
     lower: usize,
     d: usize,
     radius: usize,
     mut prune: impl FnMut(usize, usize),
 ) -> usize {
-    let start = pending.len();
-    let mut best = start;
+    let mut pruned = 0;
     for &(edge, child) in children {
         let bound = lower.max(d.abs_diff(edge));
         if bound <= radius {
-            pending.push((child, bound));
-            if bound < pending[best].1 {
-                best = pending.len() - 1;
-            }
+            pending.push(child, bound);
         } else {
             prune(child, bound);
+            pruned += 1;
         }
     }
-    if pending.len() > start {
-        let last = pending.len() - 1;
-        pending.swap(best, last);
-    }
-    children.len() - (pending.len() - start)
+    pending.raise_best(children.len() - pruned);
+    pruned
 }

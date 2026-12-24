@@ -87,7 +87,7 @@ mientras haya nodos pendientes
     si es interno
         calcular d(q,p) solo en la primera visita al nivel
         para cada arista e calcular máximo(cota heredada, |d(q,p) − e|)
-        descartar cotas mayores al radio y visitar primero la menor restante
+        descartar cotas mayores al radio y seguir con la menor pendiente
     si es hoja
         para cada grupo recuperar la distancia del pivote o calcularla
         ofrecer sus identificadores admisibles al conjunto de resultados

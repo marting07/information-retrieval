@@ -122,7 +122,7 @@ mientras queden nodos
         para cada arista e
             actualizar la cota con máximo(cota, |D[j] − e|)
             conservar el hijo si la cota no supera el radio actual
-        explorar primero el hijo conservado de menor cota
+        en k-NN, seguir con el pendiente de menor cota de todo el árbol
     si es una hoja
         para cada grupo, recuperar la distancia si fue pivote o calcularla
         ofrecer todos sus identificadores admisibles al montículo

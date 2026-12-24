@@ -96,6 +96,34 @@ fn matches_scan_across_insertion_orders_and_cutoffs() {
 }
 
 #[test]
+fn nearest_visits_only_nodes_within_final_radius() {
+    // Seguir la menor cota de todo el árbol evita evaluar cualquier nodo que una
+    // búsqueda por radio con la distancia del último vecino habría descartado.
+    let words: Vec<String> = (0..4usize.pow(5))
+        .map(|mut n| {
+            (0..5)
+                .map(|_| {
+                    let letter = b"abcd"[n % 4] as char;
+                    n = n / 4 * 5 % 1024;
+                    letter
+                })
+                .collect()
+        })
+        .collect();
+    let dictionary = Dictionary::from_text(&words.join("\n"));
+    let tree = BkTree::new(&dictionary);
+    for query in ["abcda", "ddddd", "acbdca", "zz"] {
+        for k in [1, 3, 10] {
+            let found = tree.search(query, nearest(k)).results;
+            assert_eq!(found.hits, dictionary.search(query, nearest(k)).hits);
+            let radius = found.hits.last().unwrap().distance;
+            let ball = tree.search(query, Search::Radius(radius)).results;
+            assert!(found.evaluations <= ball.evaluations, "{query} {k}");
+        }
+    }
+}
+
+#[test]
 fn nodes_are_stored_in_preorder_with_original_edges() {
     let dictionary = Dictionary::from_text("aaaa\naaab\naabb\nabbb\naaac\naaab");
     let nodes = BkTree::new(&dictionary).layout();
