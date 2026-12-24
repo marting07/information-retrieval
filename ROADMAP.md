@@ -15,8 +15,9 @@ artículos de Edgar Chávez y sus colaboradores.
 en la rama principal. El [explorador](README.md#explorador-visual) permite
 comparar los permutantes con los índices exactos. La [fase 3b.2](docs/fase3b2/README.md)
 estudia siete tamaños con resultados incrementales. Hay un [piloto completo](docs/fase3b2/piloto.md)
-y un [primer corte del estudio](docs/fase3b2/avance.md). La matriz de cinco
-semillas sigue abierta.
+y un [estudio completo](docs/fase3b2/resultados.md) de cinco semillas. Los tiempos
+del BKT están lastrados por la [disposición de sus datos en memoria](docs/fase3b2/README.md#por-qué-ganaba-el-barrido).
+Falta corregirla y repetir la matriz.
 
 ## Palabras
 

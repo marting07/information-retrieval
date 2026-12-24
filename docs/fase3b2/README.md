@@ -5,9 +5,15 @@ usando el mismo motor Rust y Levenshtein sobre escalares Unicode. Queremos saber
 cómo cambian el costo y la poda al aumentar el vocabulario, el radio y k.
 
 - El [piloto](piloto.md) recorre los siete tamaños con 16 consultas por idioma.
-- El [primer corte del estudio](avance.md) usa las 1 000 consultas de evaluación
-  por idioma, los ocho tipos de búsqueda y las dos primeras semillas para 10 000 formas.
-  Es un resultado parcial. No se agregan mediciones del piloto al estudio.
+- El [estudio completo](resultados.md) usa las 1 000 consultas de evaluación por
+  idioma, los ocho tipos de búsqueda, los siete tamaños y las cinco semillas.
+  No se agregan mediciones del piloto al estudio.
+- El [primer corte](avance.md) se conserva como registro de los primeros 320 bloques.
+
+**Lee los tiempos con cuidado.** Miden una versión del árbol que dispersa sus
+datos en la memoria. Los conteos de distancias son válidos. Los casos en que gana
+el barrido se deben a esa implementación, no al algoritmo, como explica el
+[diagnóstico](#por-qué-ganaba-el-barrido).
 
 ## Reproducir o continuar
 
@@ -113,6 +119,63 @@ hacia arriba. Una celda vacía indica que el ahorro no fue positivo. En macOS y
 Linux se registra además el máximo residente de los procesos hijos observado
 con `getrusage`, acumulado por sesión hasta cada confirmación.
 
+## Resultados del estudio completo
+
+Terminó el 23 de diciembre de 2026 con 5 600 bloques y 1 680 000 comparaciones
+medidas. Cada respuesta del árbol coincidió con la del barrido. Esta es la razón
+entre medianas, barrido entre BKT, para el millón de formas.
+
+| Consulta | Español | Inglés | Distancias evitadas, español / inglés |
+| --- | ---: | ---: | ---: |
+| Radio 0 | 40 115 | 38 108 | 100,00 % / 100,00 % |
+| Radio 1 | 8,90 | 6,08 | 98,29 % / 97,97 % |
+| Radio 2 | 0,73 | 0,51 | 81,33 % / 78,75 % |
+| Radio 3 | 0,27 | 0,21 | 56,13 % / 52,35 % |
+| 1 vecino | 527 | 248 | 98,47 % / 98,24 % |
+| 5 vecinos | 3,84 | 3,47 | 92,51 % / 91,10 % |
+| 10 vecinos | 1,00 | 0,90 | 86,73 % / 84,90 % |
+| 20 vecinos | 0,55 | 0,58 | 78,88 % / 76,75 % |
+
+## Por qué ganaba el barrido
+
+Con radio 2 el árbol calcula una quinta parte de las distancias y aun así tarda
+más. Eso exige que cada una le cueste varias veces lo que al barrido. Los agregados
+del estudio lo confirman. Este es el tiempo medio por distancia en inglés, radio 3.
+
+| N | Barrido | BKT |
+| ---: | ---: | ---: |
+| 10 000 | 65 ns | 101 ns |
+| 100 000 | 57 ns | 105 ns |
+| 250 000 | 66 ns | 293 ns |
+| 500 000 | 72 ns | 644 ns |
+| 1 000 000 | 71 ns | 695 ns |
+
+La distancia es la misma función en ambos métodos. Cambia dónde están los datos.
+El barrido lee las palabras en el orden en que se reservaron. El árbol salta en
+cada visita a un nodo, a su lista de aristas y a una palabra, que ocupan lugares
+sin relación entre sí. Cuando el índice ya no cabe en la memoria caché, casi cada
+salto espera a la memoria principal.
+
+Para separar esa causa de la poda, medimos con el millón de formas en español,
+semilla 1729 y 60 consultas de evaluación. Se usó otro equipo, un servidor Intel
+Xeon de 2,1 GHz, por lo que solo interesan las proporciones. Los cuatro métodos
+devolvieron los mismos vecinos y los dos árboles evaluaron las mismas distancias.
+
+| Radio 2 | Mediana | Tiempo medio por distancia |
+| --- | ---: | ---: |
+| Barrido en orden | 81 ms | 91 ns |
+| Barrido en orden aleatorio | 409 ms | 410 ns |
+| BKT del estudio | 134 ms | 770 ns |
+| Mismo BKT con nodos y palabras contiguos | 19 ms | 119 ns |
+
+Desordenar el barrido basta para hacerlo unas cinco veces más lento. Ordenar la
+memoria del árbol lo vuelve unas siete veces más rápido sin cambiar qué nodos
+visita. La poda y la medición son correctas. El defecto está en la disposición
+de los datos del [BKT](../../src/bkt.rs), que se corrige en una entrega aparte.
+Hasta repetir la matriz con esa corrección, estos tiempos no sirven para
+recomendar cuándo preferir el barrido. El FQT también guarda nodos separados
+y falta comprobar si le ocurre lo mismo.
+
 ## Comprobación y límites
 
 Se usó el [código de la medición](https://github.com/marting07/information-retrieval/commit/35da366f925c4e4da70f7803c685b537276f846e)
@@ -143,9 +206,9 @@ primeras 10 000 formas en vez de las primeras 100 000. La réplica repite
 las consultas, de modo que no añade diversidad a la muestra. Hace falta
 completar la matriz antes de recomendar un tamaño de corte.
 
-En el estudio de 10 000 formas, al pasar de la primera a la segunda semilla
+En el primer corte del estudio, con 10 000 formas, al pasar de la primera a la segunda semilla
 se conservaron las huellas de los 160 bloques previos. Los 320 bloques
 confirmados representan 96 000 comparaciones medidas con coincidencia exacta.
 Con radio 1 la mediana favorece al BKT por un factor de 8,52 en español y
 8,56 en inglés. Con 10 y 20 vecinos gana el barrido por mediana en ambos
-idiomas. Faltan las otras tres semillas y seis tamaños del estudio principal.
+idiomas.
