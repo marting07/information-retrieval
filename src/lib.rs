@@ -86,6 +86,27 @@ impl Dictionary {
         self.run(query, mode, |_, _, _| {})
     }
 
+    /// Barrido que omite la distancia cuando la longitud basta para descartar.
+    /// Pasar de m a n caracteres exige al menos |m − n| inserciones o borrados.
+    pub fn filtered_search(&self, query: &str, mode: Search) -> Results {
+        let query: Vec<_> = query.chars().collect();
+        let mut row = Vec::new();
+        let mut candidates = Candidates::new(mode);
+        let mut evaluations = 0;
+        for (index, word) in self.words.iter().enumerate() {
+            // Una cota igual al radio puede ganar un empate por número de línea.
+            if query.len().abs_diff(word.len()) > candidates.radius() {
+                continue;
+            }
+            evaluations += 1;
+            candidates.offer(Hit {
+                distance: distance(&query, word, &mut row),
+                id: index + 1,
+            });
+        }
+        candidates.finish(evaluations)
+    }
+
     /// Conserva una instantánea de los resultados por fila para el visor.
     pub fn trace(&self, query: &str, mode: Search) -> (Results, Vec<Step>) {
         let mut steps = Vec::new();

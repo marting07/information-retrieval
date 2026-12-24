@@ -32,6 +32,7 @@ fn demo(mut output: impl Write, queries: &[String]) -> io::Result<()> {
 
 enum Method {
     Scan,
+    Filtered,
     Bkt,
     Fqt(NonZeroUsize),
     Fhfqt(usize),
@@ -40,6 +41,7 @@ enum Method {
 
 enum Index<'a> {
     Scan,
+    Filtered,
     Bkt(BkTree),
     Fqt(FqTree<'a>),
     Perm(PermutationIndex<'a>, NonZeroUsize),
@@ -57,6 +59,7 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
             budget,
         ),
         Method::Scan => Index::Scan,
+        Method::Filtered => Index::Filtered,
         Method::Bkt => Index::Bkt(BkTree::new(&dictionary)),
         Method::Fhfqt(height) => Index::Fqt(
             FqTree::fixed_height(&dictionary, height)
@@ -76,7 +79,7 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
                 dictionary.len()
             ),
         ),
-        Index::Scan => ("", String::new()),
+        Index::Scan | Index::Filtered => ("", String::new()),
         Index::Bkt(t) => (
             ",build_ns,build_evaluations,nodes,index_bytes,pruned_branches",
             format!(
@@ -112,6 +115,11 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
         let (results, elapsed, extra) = match &index {
             Index::Scan => (
                 dictionary.search(&query, mode),
+                start.elapsed().as_nanos(),
+                String::new(),
+            ),
+            Index::Filtered => (
+                dictionary.filtered_search(&query, mode),
                 start.elapsed().as_nanos(),
                 String::new(),
             ),
@@ -171,6 +179,7 @@ fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let mut output = io::BufWriter::new(io::stdout().lock());
     let (method, rest) = match args.as_slice() {
+        [flag, tail @ ..] if flag == "--filtrado" => (Method::Filtered, tail),
         [flag, tail @ ..] if flag == "--bkt" => (Method::Bkt, tail),
         [flag, size, tail @ ..] if flag == "--fqt" => {
             let Ok(capacity) = size.parse() else {
@@ -218,7 +227,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --permutantes P B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --permutantes P B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }

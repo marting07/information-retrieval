@@ -50,6 +50,9 @@ ejecuta el comando de Python sin la tubería inicial. Para procesar un lote,
 envía una consulta por línea. La [arquitectura](docs/arquitectura.md)
 describe el formato CSV y cómo se conservan las consultas sin resultados.
 
+Añade `--filtrado` para omitir las palabras cuya [longitud](docs/fase1/README.md#barrido-con-filtro-de-longitud)
+ya las descarta. Devuelve los mismos vecinos con menos distancias.
+
 ## Fase 2a · Buscar con un árbol BK
 
 El [árbol BK](docs/fase2a/README.md) descarta ramas por desigualdad triangular.

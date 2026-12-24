@@ -102,6 +102,22 @@ class Busqueda(unittest.TestCase):
             self.buscar("radio", 1, ["x"])
 
 
+class BarridoFiltrado(unittest.TestCase):
+    def test_mismos_vecinos_con_menos_distancias(self):
+        from laboratorio.buscar import buscar
+
+        ruta = MOTOR.parents[2] / "ejemplos/palabras.txt"
+        consultas = ["casa", "perro", "", "casa"]
+        for modo, valor in [("radio", 0), ("radio", 1), ("knn", 2)]:
+            referencia = buscar(MOTOR, ruta, modo, valor, consultas)
+            lote = buscar(MOTOR, ruta, modo, valor, consultas, filtrado=True)
+            self.assertEqual([r.vecinos for r in referencia], [r.vecinos for r in lote])
+        # Con radio 0 solo miden cuatro letras casa y cosa.
+        self.assertEqual(buscar(MOTOR, ruta, "radio", 0, ["casa"], filtrado=True)[0].evaluaciones, 2)
+        with self.assertRaises(ValueError):
+            buscar(MOTOR, ruta, "radio", 1, ["casa"], filtrado=True, bkt=True)
+
+
 class ArbolBK(unittest.TestCase):
     def test_lote_y_medidas_de_indice(self):
         from laboratorio.buscar import buscar

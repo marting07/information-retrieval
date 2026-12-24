@@ -51,7 +51,7 @@ los argumentos. Mantén los textos y resultados reales en ubicaciones privadas.
 | `word` | Texto original del vecino. Se escapan comillas y delimitadores en CSV. |
 | `distance` | Distancia entera de Levenshtein, menor es mejor. |
 | `elapsed_ns` | Nanosegundos de búsqueda por consulta, sin transporte ni presentación. |
-| `evaluations` | Evaluaciones de distancia de la consulta. |
+| `evaluations` | Evaluaciones de distancia de la consulta. Con `--filtrado` excluye las palabras descartadas por longitud. |
 | `load_ns` | Nanosegundos de lectura y preparación del diccionario por proceso. |
 
 La fila de rango cero deja vacíos `item_id`, `word` y `distance`. Una palabra vacía

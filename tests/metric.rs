@@ -83,9 +83,18 @@ fn manual_heap_matches_full_order_for_every_k_and_radius() {
             let found = dictionary.search(&query, Search::Nearest(k.try_into().unwrap()));
             assert_eq!(found.evaluations, words.len());
             assert_eq!(found.hits, expected[..k.min(words.len())]);
+            let filtered =
+                dictionary.filtered_search(&query, Search::Nearest(k.try_into().unwrap()));
+            assert_eq!(filtered.hits, found.hits);
+            assert!(filtered.evaluations <= words.len());
         }
         for r in 0..=4 {
             let found = dictionary.search(&query, Search::Radius(r));
+            let filtered = dictionary.filtered_search(&query, Search::Radius(r));
+            assert_eq!(filtered.hits, found.hits);
+            let length = query.chars().count();
+            let near = |w: &&String| w.chars().count().abs_diff(length) <= r;
+            assert_eq!(filtered.evaluations, words.iter().filter(near).count());
             assert_eq!(found.evaluations, words.len());
             assert_eq!(
                 found.hits,
