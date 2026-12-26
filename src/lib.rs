@@ -4,11 +4,13 @@
 pub mod trace;
 use trace::{Action, Step};
 mod bkt;
+mod documents;
 mod fqa;
 mod fqt;
 mod inverted;
 mod permutants;
 pub use bkt::{BkResults, BkTree};
+pub use documents::{DocumentHit, DocumentIndex, DocumentResults, Model, tokenize};
 pub use fqa::{FqArray, FqaResults};
 pub use fqt::{FqResults, FqTree};
 pub use inverted::{InvertedPermutations, InvertedResults};

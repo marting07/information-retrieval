@@ -2,7 +2,8 @@
 #![forbid(unsafe_code)]
 
 use proximidad::{
-    BkTree, Dictionary, FqArray, FqTree, InvertedPermutations, PermutationIndex, Search,
+    BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, Model,
+    PermutationIndex, Search,
 };
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -224,6 +225,39 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
     Ok(())
 }
 
+fn documents(mut output: impl Write, model: Model, k: NonZeroUsize, path: &str) -> io::Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    let start = Instant::now();
+    let index = DocumentIndex::from_text(&text);
+    let build = format!(
+        "{},{},{},{},{}",
+        start.elapsed().as_nanos(),
+        index.allocated_bytes(),
+        index.len(),
+        index.term_count(),
+        index.posting_count()
+    );
+    writeln!(
+        output,
+        "query_id,rank,doc_id,score,elapsed_ns,visited,matched,build_ns,index_bytes,documents,terms,postings"
+    )?;
+    for (i, line) in io::stdin().lock().lines().enumerate() {
+        let query = line?;
+        let start = Instant::now();
+        let found = index.search(&query, model, k);
+        let elapsed = start.elapsed().as_nanos();
+        let tail = format!("{elapsed},{},{},{build}", found.visited, found.matched);
+        if found.hits.is_empty() {
+            writeln!(output, "{},0,,,{tail}", i + 1)?;
+        }
+        for (rank, hit) in found.hits.iter().enumerate() {
+            let (id, score) = (hit.id, hit.score);
+            writeln!(output, "{},{},{id},{score},{tail}", i + 1, rank + 1)?;
+        }
+    }
+    output.flush()
+}
+
 fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -278,6 +312,18 @@ fn main() -> ExitCode {
         {
             demo(&mut output, ids)
         }
+        [cmd, model, k, path] if cmd == "documentos" && matches!(method, Method::Scan) => {
+            let model = match model.as_str() {
+                "tfidf" => Some(Model::TfIdf),
+                "bm25" => Some(Model::Bm25),
+                _ => None,
+            };
+            let (Some(model), Ok(k)) = (model, k.parse()) else {
+                eprintln!("Se requiere tfidf o bm25 y un k entero ≥ 1.");
+                return ExitCode::from(2);
+            };
+            documents(&mut output, model, k, path)
+        }
         [cmd, value, path] if cmd == "radio" || cmd == "knn" => {
             let mode = if cmd == "radio" {
                 value.parse().ok().map(Search::Radius)
@@ -292,7 +338,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }

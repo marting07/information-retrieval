@@ -1,0 +1,225 @@
+//! Índice invertido de documentos. Cada término guarda la lista de documentos
+//! que lo contienen y cuántas veces. Una consulta solo recorre sus términos.
+use std::collections::HashMap;
+use std::mem::size_of;
+use std::num::NonZeroUsize;
+
+/// Saturación de la frecuencia y peso de la longitud en BM25.
+const K1: f64 = 1.2;
+const B: f64 = 0.75;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Model {
+    /// Coseno entre vectores con peso (1 + ln tf) · ln(N / df).
+    TfIdf,
+    Bm25,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DocumentHit {
+    pub score: f64,
+    /// Línea del documento, desde uno.
+    pub id: usize,
+}
+
+#[derive(Debug)]
+pub struct DocumentResults {
+    pub hits: Vec<DocumentHit>,
+    /// Entradas recorridas en las listas.
+    pub visited: usize,
+    /// Documentos con al menos un término de la consulta.
+    pub matched: usize,
+}
+
+#[derive(Default)]
+pub struct DocumentIndex {
+    terms: HashMap<String, usize>,
+    /// La lista del término t es `postings[starts[t]..starts[t + 1]]`.
+    starts: Vec<usize>,
+    /// Pares (documento desde cero, frecuencia), en orden de documento.
+    postings: Vec<(u32, u32)>,
+    lengths: Vec<u32>,
+    /// Norma del vector TF-IDF de cada documento.
+    norms: Vec<f64>,
+    mean_length: f64,
+}
+
+/// Palabras en minúscula de letras y cifras. Quita los acentos y conserva la ñ,
+/// para que «información» e «informacion» sean el mismo término.
+pub fn tokenize(text: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut token = String::new();
+    for c in text.chars().flat_map(char::to_lowercase) {
+        let base = match c {
+            'á' | 'à' | 'â' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            // Marcas combinantes. La tilde sobre n forma la ñ.
+            '\u{303}' if token.ends_with('n') => {
+                token.pop();
+                'ñ'
+            }
+            '\u{300}'..='\u{36f}' => continue,
+            _ => c,
+        };
+        if base.is_alphanumeric() {
+            token.push(base);
+        } else if !token.is_empty() {
+            tokens.push(std::mem::take(&mut token));
+        }
+    }
+    if !token.is_empty() {
+        tokens.push(token);
+    }
+    tokens
+}
+
+/// Términos distintos con su frecuencia, en orden alfabético.
+fn count(text: &str) -> Vec<(String, u32)> {
+    let mut tokens = tokenize(text);
+    tokens.sort_unstable();
+    let mut counts: Vec<(String, u32)> = Vec::new();
+    for token in tokens {
+        match counts.last_mut() {
+            Some((last, n)) if *last == token => *n += 1,
+            _ => counts.push((token, 1)),
+        }
+    }
+    counts
+}
+
+fn log_frequency(tf: u32) -> f64 {
+    1.0 + f64::from(tf).ln()
+}
+
+impl DocumentIndex {
+    /// Un documento por línea. Una línea vacía conserva su número.
+    pub fn from_text(text: &str) -> Self {
+        let mut index = Self::default();
+        let mut lists: Vec<Vec<(u32, u32)>> = Vec::new();
+        for (doc, line) in text.lines().enumerate() {
+            let doc = u32::try_from(doc).expect("menos de 2^32 documentos");
+            let mut length = 0;
+            for (term, tf) in count(line) {
+                length += tf;
+                let next = index.terms.len();
+                let t = *index.terms.entry(term).or_insert(next);
+                if t == lists.len() {
+                    lists.push(Vec::new());
+                }
+                lists[t].push((doc, tf));
+            }
+            index.lengths.push(length);
+        }
+        index.starts.push(0);
+        for list in lists {
+            index.postings.extend(list);
+            index.starts.push(index.postings.len());
+        }
+        let total: f64 = index.lengths.iter().copied().map(f64::from).sum();
+        index.mean_length = total / index.lengths.len().max(1) as f64;
+        index.norms = vec![0.0; index.lengths.len()];
+        for t in 0..index.terms.len() {
+            let list = &index.postings[index.starts[t]..index.starts[t + 1]];
+            let idf = (index.lengths.len() as f64 / list.len() as f64).ln();
+            for &(doc, tf) in list {
+                index.norms[doc as usize] += (log_frequency(tf) * idf).powi(2);
+            }
+        }
+        for norm in &mut index.norms {
+            *norm = norm.sqrt();
+        }
+        index
+    }
+
+    pub fn len(&self) -> usize {
+        self.lengths.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.lengths.is_empty()
+    }
+
+    pub fn term_count(&self) -> usize {
+        self.terms.len()
+    }
+
+    pub fn posting_count(&self) -> usize {
+        self.postings.len()
+    }
+
+    /// Capacidad de los vectores y texto de los términos, sin la tabla de dispersión.
+    pub fn allocated_bytes(&self) -> usize {
+        self.postings.capacity() * size_of::<(u32, u32)>()
+            + self.starts.capacity() * size_of::<usize>()
+            + self.lengths.capacity() * size_of::<u32>()
+            + self.norms.capacity() * size_of::<f64>()
+            + self.terms.keys().map(String::capacity).sum::<usize>()
+    }
+
+    /// Los k documentos de mayor puntaje. A igual puntaje gana la línea menor.
+    /// Solo aparecen documentos con puntaje positivo.
+    pub fn search(&self, query: &str, model: Model, k: NonZeroUsize) -> DocumentResults {
+        let n = self.lengths.len() as f64;
+        let mut scores = vec![0.0; self.lengths.len()];
+        let mut seen = vec![false; self.lengths.len()];
+        let mut touched = Vec::new();
+        let mut visited = 0;
+        let mut query_norm = 0.0;
+        for (term, query_tf) in count(query) {
+            let Some(&t) = self.terms.get(&term) else {
+                continue;
+            };
+            let list = &self.postings[self.starts[t]..self.starts[t + 1]];
+            visited += list.len();
+            let df = list.len() as f64;
+            let query_weight = match model {
+                Model::TfIdf => log_frequency(query_tf) * (n / df).ln(),
+                Model::Bm25 => f64::from(query_tf) * (1.0 + (n - df + 0.5) / (df + 0.5)).ln(),
+            };
+            query_norm += query_weight.powi(2);
+            for &(doc, tf) in list {
+                let doc = doc as usize;
+                if !seen[doc] {
+                    seen[doc] = true;
+                    touched.push(doc);
+                }
+                scores[doc] += query_weight
+                    * match model {
+                        Model::TfIdf => log_frequency(tf) * (n / df).ln(),
+                        Model::Bm25 => {
+                            let tf = f64::from(tf);
+                            let length = f64::from(self.lengths[doc]) / self.mean_length;
+                            tf * (K1 + 1.0) / (tf + K1 * (1.0 - B + B * length))
+                        }
+                    };
+            }
+        }
+        let matched = touched.len();
+        let mut hits: Vec<DocumentHit> = Vec::new();
+        for doc in touched {
+            let score = match model {
+                Model::TfIdf => scores[doc] / (query_norm.sqrt() * self.norms[doc]),
+                Model::Bm25 => scores[doc],
+            };
+            // Un término presente en todos los documentos no aporta a TF-IDF.
+            if score.is_nan() || score <= 0.0 {
+                continue;
+            }
+            let hit = DocumentHit { score, id: doc + 1 };
+            let better = |h: &DocumentHit| h.score > score || (h.score == score && h.id < hit.id);
+            let place = hits.partition_point(better);
+            if place < k.get() {
+                hits.insert(place, hit);
+                hits.truncate(k.get());
+            }
+        }
+        DocumentResults {
+            hits,
+            visited,
+            matched,
+        }
+    }
+}

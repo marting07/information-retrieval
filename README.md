@@ -166,6 +166,15 @@ punto del perfil completo aparece al confirmar diez bloques.
 La [fase 3b.4](docs/fase3b4/README.md) muestra que las distancias entre palabras se concentran y
 que por eso los índices descartan poco con radio 3.
 
+## Fase 4a · Buscar documentos por términos
+
+La [fase 4a](docs/fase4a/README.md) ordena documentos con un índice invertido, TF-IDF y BM25. Cada
+línea del archivo es un documento.
+
+```sh
+printf 'espacios métricos\n' | ./target/debug/proximidad documentos bm25 3 ejemplos/documentos.txt
+```
+
 ## Verificación local
 
 ```sh
