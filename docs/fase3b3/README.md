@@ -75,6 +75,41 @@ y 923 dudosos. La repetición se hizo con corriente y sin pausas.
 - Con las mismas consultas, la razón entre bloques nuevos y conservados tiene mediana entre 0,98
   y 1,00 en los barridos. Con 500 000 formas los nuevos fueron cerca de 2 % más rápidos.
 
+## Con la distancia con límite
+
+Los resultados anteriores calculan completa cada distancia que no se descarta. El motor actual
+[abandona el cálculo](../fase1/README.md#distancia-con-límite) al saber que supera el radio. Se
+repitió una parte de la matriz con ambos motores en el mismo equipo, con corriente.
+Medianas en ms para un millón de formas, antes y ahora.
+
+| Consulta | Filtrado | BKT | FQA 24 | FQA 16, ahora |
+| --- | ---: | ---: | ---: | ---: |
+| es, radio 1 | 24,4 · 9,51 | 1,45 · 1,31 | 0,751 · **0,675** | 0,716 |
+| es, radio 2 | 35,8 · 18,6 | 16,0 · 13,8 | 12,9 · **9,79** | 9,87 |
+| es, radio 3 | 44,1 · 31,3 | 37,4 · 33,1 | 37,2 · 29,5 | **28,6** |
+| es, 5 vecinos | 30,8 · 13,9 | 1,70 · 1,56 | 1,31 · **1,14** | 1,16 |
+| es, 10 vecinos | 35,9 · 17,9 | 1,99 · **1,86** | 2,50 · 2,02 | 2,01 |
+| en, radio 1 | 27,4 · 10,2 | 1,77 · 1,62 | 1,16 · **1,00** | 1,07 |
+| en, radio 2 | 38,4 · 19,0 | 18,2 · 15,4 | 16,4 · **12,2** | 13,5 |
+| en, radio 3 | 45,7 · 32,2 | 39,8 · 35,2 | 39,8 · 32,7 | **32,1** |
+| en, 5 vecinos | 34,5 · 15,9 | 1,99 · 1,81 | 1,84 · **1,53** | 1,67 |
+| en, 10 vecinos | 39,4 · 20,1 | 11,5 · 8,50 | 7,30 · **5,02** | 5,46 |
+
+- **El barrido filtrado es el que más mejora.** Su mediana baja entre 26 y 63 % en las 20 combinaciones
+  medidas, frente a 7 a 31 % en FQA 24 y 7 a 26 % en BKT.
+- **Con radio 3 y un millón de formas, los índices casi no aportan.** El mejor tarda 8,6 % menos que el
+  barrido filtrado en español, y en inglés empatan con 0,5 %. En p95 gana el barrido filtrado en ambos idiomas. La
+  [fase 3b.4](../fase3b4/README.md) explica por qué los índices descartan poco con ese radio.
+- **Con radio 1 y 2, y con 5 o 10 vecinos, los índices conservan su ventaja en la mediana.** Con radio 1 el mejor es
+  entre 10 y 14 veces más rápido que el barrido filtrado, y con radio 2 cerca de 1,6 a 1,9 veces.
+
+Son 100 consultas por idioma y dos repeticiones, con las semillas 1729 a 1731 para un millón de
+formas y 1729 para 100 000. Todas las respuestas coincidieron con las del barrido, y los conteos de distancias de filtrado,
+BKT y FQA 24 no cambiaron entre motores. Entre repeticiones, los tiempos variaron hasta 9 %, así que las diferencias
+de pocos puntos no son concluyentes. FQA 16 no se midió con el motor anterior. Se compararon el
+[motor anterior](https://github.com/marting07/information-retrieval/commit/ac0d0aa9e5469e6b3b52a0a74e4467dd03a998f8) y el
+[actual](https://github.com/marting07/information-retrieval/commit/09f91cbdb96ffd7886e1bcab343e388a8a26d2b4).
+
 ## Medición previa
 
 Se hizo antes de la matriz y no forma parte de ella. Un millón de formas, semilla 1729, 100 consultas por idioma y tres repeticiones con el
@@ -134,6 +169,6 @@ desde el último bloque confirmado.
 - Un solo equipo y dos vocabularios de subtítulos. Las consultas son palabras de 6 a 12 letras o una
   omisión, tomadas de las 10 000 formas más frecuentes.
 - La clasificación de los bloques conservados se basa en horas reconstruidas, no registradas.
-- El barrido filtrado calcula completa cada distancia que no descarta. Cortar el cálculo al
-  superar el radio podría reducir la ventaja de los índices, sobre todo con radio 3.
+- La matriz de 5 600 bloques se midió antes de la [distancia con límite](#con-la-distancia-con-límite). Con
+  el motor actual los tiempos son menores y la ventaja con radio 3 casi desaparece.
 - El FQA depende de los pivotes, que son las primeras formas de cada muestra barajada.

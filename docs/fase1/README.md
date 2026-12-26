@@ -97,6 +97,29 @@ k-NN con t = min(k,N), además de la lectura de la consulta. El almacenamiento
 de candidatos es O(h) u O(t), respectivamente. La salida se ordena por
 distancia y después por número de línea. Es válido pedir más vecinos que registros.
 
+## Distancia con límite
+
+Para responder basta saber si una palabra queda dentro del radio t. Si no queda, su
+distancia exacta no importa. Una alineación que se aparta c diagonales de la inicial
+ya cuesta |c|, y volver a la diagonal donde termina cuesta otro tanto. Por eso solo se
+calcula una banda de t + 1 diagonales como máximo, en vez de la tabla completa, y se
+abandona en cuanto toda una fila supera t. Es la idea de [Ukkonen](https://doi.org/10.1016/S0019-9958(85)80046-2).
+
+Con radio 3 y palabras de igual longitud bastan tres celdas por fila. Para **casa** y
+**cosa** se calculan las diagonales −1, 0 y 1.
+
+| D | ∅ | c | o | s | a |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ∅ | 0 | 1 | | | |
+| c | 1 | 0 | 1 | | |
+| a | | 1 | 1 | 2 | |
+| s | | | 2 | 1 | 2 |
+| a | | | | 2 | **1** |
+
+La usan el barrido filtrado, el [BKT](../fase2a/README.md) y el [FQA](../fase2d/README.md).
+El barrido completo sigue calculando la tabla entera, porque sirve de control. Una
+distancia abandonada cuenta como una evaluación, así que los conteos no cambian.
+
 ## Barrido con filtro de longitud
 
 Convertir una palabra de m letras en otra de n cuesta al menos |m − n|. Si esa

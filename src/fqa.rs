@@ -1,7 +1,7 @@
 //! Arreglo de consultas fijas (FQA). Es el FHFQT sin nodos: cada línea se
 //! describe por sus distancias a H pivotes y las filas se guardan ordenadas.
 //! Un subárbol es un tramo contiguo que se localiza con búsqueda binaria.
-use super::{Candidates, Dictionary, Frontier, Hit, Results, Search, distance};
+use super::{Candidates, Dictionary, Frontier, Hit, Results, Search, distance, distance_within};
 use std::collections::HashSet;
 use std::mem::size_of;
 
@@ -116,10 +116,12 @@ impl FqArray {
                     let from = if i == 0 { 0 } else { self.ends[i - 1] };
                     let word = &self.text[from..self.ends[i]];
                     verified += 1;
-                    candidates.offer(Hit {
-                        distance: distance(&query, word, &mut row),
-                        id: self.records[i] + 1,
-                    });
+                    if let Some(distance) = distance_within(&query, word, radius, &mut row) {
+                        candidates.offer(Hit {
+                            distance,
+                            id: self.records[i] + 1,
+                        });
+                    }
                 }
                 continue;
             }

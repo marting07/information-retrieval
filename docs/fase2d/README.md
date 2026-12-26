@@ -52,6 +52,9 @@ La poda es la del FHFQT: d(q,x) ≥ |d(q,p) − d(x,p)| para cada pivote p. Las 
 mayores que 255 se recortan en ambos lados. Recortar nunca aumenta la diferencia,
 así que la cota sigue siendo válida.
 
+La verificación usa la [distancia con límite](../fase1/README.md#distancia-con-límite) en el
+radio actual. Las distancias a los pivotes se calculan completas, porque forman la firma.
+
 ## Costos
 
 La construcción calcula N × H distancias. El índice ocupa N × H bytes, más un
@@ -60,6 +63,8 @@ calcula H distancias a pivotes más los candidatos. Partir un tramo añade dos b
 binarias por rama.
 
 ## Medición preliminar
+
+Estos tiempos son anteriores a la distancia con límite.
 
 Formas en español de la [fase 3b](../fase3b1/README.md), semilla 1729 y 40 consultas, en un
 servidor Intel Xeon compartido. Mediana en ms y porcentaje de distancias calculadas.
