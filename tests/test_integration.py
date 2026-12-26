@@ -9,7 +9,7 @@ from random import Random
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import copias, distancias, documentos, parecidos, permutantes_escala, vectores
+from laboratorio import copias, distancias, documentos, minhash, parecidos, permutantes_escala, vectores
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
@@ -519,6 +519,23 @@ class Permutantes(unittest.TestCase):
             self.assertEqual(p.returncode, 2)
         self.assertEqual(vectores.recall([(1, 0.5), (2, 0.4)], [(2, 0.1), (3, 0.2)]), 0.5)
         self.assertEqual(vectores.recall([], []), 1)
+
+    def test_minhash_solo_devuelve_parejas_exactas(self):
+        ejemplo = MOTOR.parents[2] / "ejemplos/copias.txt"
+        parejas, medida = minhash.proponer(MOTOR, ejemplo, 3, 0.2, 256, 1)
+        self.assertEqual(parejas, {p: j for p, (j, _) in copias.detectar(MOTOR, ejemplo, 3, 0.2)[0].items()})
+        self.assertEqual((medida.total, medida.candidatas), (4, 3))
+        self.assertEqual(minhash.proponer(MOTOR, ejemplo, 3, 0.9, 1, 64)[0], {(1, 2): 1})
+        for args in (("0", "0.5", "1", "1"), ("3", "0", "1", "1"), ("3", "0.5", "0", "1"),
+                     ("3", "0.5", "1", "a"), ("3", "0.5", "4097", "1")):
+            p = subprocess.run([MOTOR, "minhash", *args, ejemplo], capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        self.assertAlmostEqual(minhash.esperado(0.5, 2, 1), 0.75)
+        exactas = {(1, 2): 1.0, (1, 3): 0.4}
+        self.assertEqual(minhash.comparar(exactas, {(1, 2): 1.0}, 1, 1),
+                         ["50.0 % (70.0 %)", "100.0 % (100.0 %)", "100.0 % (100.0 %)"])
+        with self.assertRaises(ValueError):
+            minhash.comparar(exactas, {(2, 3): 0.5}, 1, 1)
 
     def test_lectura_de_colecciones(self):
         with TemporaryDirectory() as carpeta:

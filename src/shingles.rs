@@ -36,38 +36,42 @@ pub struct ShingleIndex {
     postings: Vec<u32>,
 }
 
+/// Las palabras de cada línea como números, en orden de aparición.
+pub(crate) fn numbered(text: &str) -> Vec<Vec<u32>> {
+    let mut numbers = HashMap::new();
+    let mut number = |word| {
+        let next = u32::try_from(numbers.len()).expect("menos de 2^32 términos");
+        *numbers.entry(word).or_insert(next)
+    };
+    text.lines()
+        .map(|line| tokenize(line).into_iter().map(&mut number).collect())
+        .collect()
+}
+
+/// Secuencias de `width` palabras, o el texto completo si es más corto. Un texto vacío no tiene.
+pub(crate) fn windows(words: &[u32], width: usize) -> impl Iterator<Item = &[u32]> {
+    words.windows(width.min(words.len()).max(1))
+}
+
 impl ShingleIndex {
     /// Un documento por línea. Si tiene menos de `width` palabras, su única secuencia es el texto completo.
     pub fn from_text(text: &str, width: NonZeroUsize) -> Self {
-        let mut numbers = HashMap::new();
-        let mut words = Vec::new();
-        for line in text.lines() {
-            let document: Vec<u32> = tokenize(line)
-                .into_iter()
-                .map(|word| {
-                    let next = u32::try_from(numbers.len()).expect("menos de 2^32 términos");
-                    *numbers.entry(word).or_insert(next)
-                })
-                .collect();
-            words.push(document);
-        }
+        let words = numbered(text);
         let mut lists: Vec<Vec<u32>> = Vec::new();
         let mut sizes = Vec::with_capacity(words.len());
         let mut sequences: HashMap<&[u32], usize> = HashMap::new();
         for (doc, document) in words.iter().enumerate() {
             let doc = u32::try_from(doc).expect("menos de 2^32 documentos");
             let mut size = 0;
-            if !document.is_empty() {
-                for sequence in document.windows(width.get().min(document.len())) {
-                    let next = lists.len();
-                    let s = *sequences.entry(sequence).or_insert(next);
-                    if s == next {
-                        lists.push(Vec::new());
-                    }
-                    if lists[s].last() != Some(&doc) {
-                        lists[s].push(doc);
-                        size += 1;
-                    }
+            for sequence in windows(document, width.get()) {
+                let next = lists.len();
+                let s = *sequences.entry(sequence).or_insert(next);
+                if s == next {
+                    lists.push(Vec::new());
+                }
+                if lists[s].last() != Some(&doc) {
+                    lists[s].push(doc);
+                    size += 1;
                 }
             }
             sizes.push(size);

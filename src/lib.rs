@@ -9,6 +9,7 @@ mod fqa;
 mod fqt;
 mod inverted;
 mod kdtree;
+mod minhash;
 mod permutants;
 mod shingles;
 pub use bkt::{BkResults, BkTree};
@@ -19,6 +20,7 @@ pub use fqa::{FqArray, FqaResults};
 pub use fqt::{FqResults, FqTree};
 pub use inverted::{InvertedPermutations, InvertedResults};
 pub use kdtree::{KdTree, VectorHit, VectorResults, Vectors};
+pub use minhash::{MinHashIndex, MinHashResults};
 pub use permutants::{PermutationIndex, PermutationResults, PermutationTrace};
 pub use shingles::{DocumentPair, PairResults, ShingleIndex};
 
