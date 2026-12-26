@@ -9,6 +9,7 @@ mod fqa;
 mod fqt;
 mod inverted;
 mod permutants;
+mod shingles;
 pub use bkt::{BkResults, BkTree};
 pub use documents::{
     DocumentHit, DocumentIndex, DocumentResults, Model, SimilarDocuments, tokenize,
@@ -17,6 +18,7 @@ pub use fqa::{FqArray, FqaResults};
 pub use fqt::{FqResults, FqTree};
 pub use inverted::{InvertedPermutations, InvertedResults};
 pub use permutants::{PermutationIndex, PermutationResults, PermutationTrace};
+pub use shingles::{DocumentPair, PairResults, ShingleIndex};
 
 /// Distancia de edición con costo unitario sobre valores escalares Unicode.
 pub fn levenshtein(a: &str, b: &str) -> usize {

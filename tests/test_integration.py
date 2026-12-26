@@ -5,10 +5,11 @@ import tarfile
 import unittest
 from math import log
 from pathlib import Path
+from random import Random
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import distancias, documentos, parecidos, permutantes_escala
+from laboratorio import copias, distancias, documentos, parecidos, permutantes_escala
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
@@ -478,6 +479,28 @@ class Permutantes(unittest.TestCase):
         self.assertEqual(parecidos.elegir(["a", "b", "a"], 5, 1), [1, 3])
         self.assertEqual(parecidos.aciertos(["a", "b", "a", "a"], 1, [3, 2]), (True, 0.5))
         self.assertEqual(parecidos.aciertos(["a", "a"], 1, []), (False, 0))
+
+    def test_copias_y_versiones(self):
+        ejemplo = MOTOR.parents[2] / "ejemplos/copias.txt"
+        parejas, medida = copias.detectar(MOTOR, ejemplo, 3, 0.2)
+        self.assertEqual(parejas, {(1, 2): (1, True), (1, 3): (1 / 3, False), (2, 3): (1 / 3, False)})
+        self.assertEqual((medida.total, medida.candidatas), (4, 3))
+        self.assertEqual(copias.detectar(MOTOR, ejemplo, 9, 0.2)[0], {(1, 2): (1, True)})
+        for ancho, umbral in (("0", "0.5"), ("3", "0"), ("3", "1.1"), ("3", "nan"), ("a", "1")):
+            p = subprocess.run([MOTOR, "copias", ancho, umbral, ejemplo], capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        azar = Random(1)
+        self.assertEqual(copias.alterar("Uno, dos. Tres.", 0, [], azar), "UNO; DOS. TRES.")
+        self.assertEqual(copias.alterar("Uno, dos. Tres.", None, [], azar), "Tres. Uno, dos.")
+        cambiado = copias.alterar("a " * 1000, 1, ["x"], azar).split()
+        self.assertTrue(0 < cambiado.count("a") < 500 and cambiado.count("x") > 500)
+        with TemporaryDirectory() as carpeta:
+            textos = {" ".join(f"{letra}{i}" for i in range(30)) + ". " + " ".join(f"{letra}{i}" for i in range(30, 60)): letra
+                      for letra in "xyz"}
+            hallazgos, costos = copias.evaluar(MOTOR, carpeta, "Prueba", textos, (3,), 2, 1)
+        self.assertEqual((len(hallazgos), len(costos)), (3, 1))
+        self.assertTrue(hallazgos[0].startswith("| Prueba | 3 | 0.3 | 100.0 % |"))
+        self.assertTrue(hallazgos[0].endswith("| 0 de 0 | 0 |"))
 
     def test_lectura_de_colecciones(self):
         with TemporaryDirectory() as carpeta:

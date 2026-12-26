@@ -183,6 +183,15 @@ La [fase 4b](docs/fase4b/README.md) recibe la línea de un documento y encuentra
 printf '1\n' | ./target/debug/proximidad parecidos 3 ejemplos/documentos.txt
 ```
 
+## Fase 4c · Copias y versiones editadas
+
+La [fase 4c](docs/fase4c/README.md) encuentra las parejas de documentos que comparten secuencias de palabras. Recibe el largo
+de la secuencia y el Jaccard mínimo.
+
+```sh
+./target/debug/proximidad copias 3 0.2 ejemplos/copias.txt
+```
+
 ## Verificación local
 
 ```sh

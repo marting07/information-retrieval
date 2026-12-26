@@ -1,0 +1,4 @@
+El índice invertido guarda una lista por término.
+EL INDICE INVERTIDO GUARDA UNA LISTA POR TERMINO
+El índice invertido conserva una lista por término.
+Un árbol divide el espacio por distancia.
