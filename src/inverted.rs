@@ -112,7 +112,7 @@ impl InvertedPermutations {
         let mut postings = vec![0; chosen.len()];
         for (i, &r) in chosen.iter().enumerate() {
             let slot = &mut next[r as usize];
-            postings[*slot] = (i / nearest.get()) as u32;
+            postings[*slot] = (i / nearest) as u32;
             *slot += 1;
         }
         let mut text = Vec::with_capacity(words.iter().map(Vec::len).sum());
