@@ -174,9 +174,9 @@ devolvieron los mismos vecinos y los dos árboles evaluaron las mismas distancia
 Desordenar el barrido basta para hacerlo unas cinco veces más lento. Ordenar la
 memoria del árbol lo vuelve unas siete veces más rápido sin cambiar qué nodos
 visita. La poda y la medición son correctas. El defecto está en la disposición
-de los datos del BKT del estudio. Hasta repetir la matriz con la
-[corrección](#corrección-del-árbol), estos tiempos no sirven para recomendar
-cuándo preferir el barrido. El FQT también guarda nodos separados
+de los datos del BKT del estudio. Estos tiempos no sirven para
+recomendar cuándo preferir el barrido. La [fase 3b.3](../fase3b3/README.md) los mide
+con el árbol [corregido](#corrección-del-árbol). El FQT también guarda nodos separados
 y falta comprobar si le ocurre lo mismo.
 
 ## Corrección del árbol
@@ -219,7 +219,7 @@ En el servidor Xeon, más ruidoso, el árbol compacto también ganó en todas la
 combinaciones de un millón. Con 100 000 formas, radio 3 y español la mediana del
 barrido fue menor, 6,2 frente a 9,1 ms.
 
-La [fase 3b.3](../fase3b3/README.md) repite la matriz. El cambio de motor cambia la
+La [fase 3b.3](../fase3b3/README.md) repitió la matriz. El cambio de motor cambia la
 firma del protocolo, por lo que hace falta una base nueva.
 
 ## Comprobación y límites
