@@ -229,6 +229,20 @@ llega al umbral produce una fila con ambos documentos en 0.
 | `index_bytes` | Lote | Capacidad de los vectores. |
 | `documents`, `shingles`, `postings` | Lote | Documentos, secuencias distintas y entradas. |
 
+## Vectores de la fase 5
+
+`proximidad vectores (barrido | kdtree) (terminos | dispersion) D K DOCUMENTOS` lee un número de línea por consulta. Un documento
+sin vector produce una fila con `rank` 0. Una línea inexistente termina con código 2.
+
+| Campo | Alcance | Significado |
+| --- | --- | --- |
+| `query_id`, `rank`, `doc_id` | Fila | Consulta, posición y línea del vecino, desde uno. |
+| `distance` | Fila | Distancia euclídea entre vectores unitarios. |
+| `elapsed_ns`, `evaluations` | Consulta | Tiempo de búsqueda en nanosegundos y distancias calculadas. |
+| `build_ns` | Lote | Tiempo de construcción del árbol, sin reducir los documentos. |
+| `index_bytes` | Lote | Capacidad de los vectores y del árbol. |
+| `documents`, `vectors`, `nodes` | Lote | Documentos, documentos con vector y nodos del árbol. |
+
 ## Compatibilidad con la fase 0
 
 `proximidad demo ID [ID ...]` y `python3 -m laboratorio.demo` conservan su

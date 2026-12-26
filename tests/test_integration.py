@@ -9,7 +9,7 @@ from random import Random
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import copias, distancias, documentos, parecidos, permutantes_escala
+from laboratorio import copias, distancias, documentos, parecidos, permutantes_escala, vectores
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
@@ -501,6 +501,24 @@ class Permutantes(unittest.TestCase):
         self.assertEqual((len(hallazgos), len(costos)), (3, 1))
         self.assertTrue(hallazgos[0].startswith("| Prueba | 3 | 0.3 | 100.0 % |"))
         self.assertTrue(hallazgos[0].endswith("| 0 de 0 | 0 |"))
+
+    def test_vectores_reducidos(self):
+        ejemplo = MOTOR.parents[2] / "ejemplos/documentos.txt"
+        for proyeccion in vectores.PROYECCIONES:
+            barrido, arbol = (vectores.vecinos(MOTOR, ejemplo, m, proyeccion, 3, 4, range(1, 6))
+                              for m in ("barrido", "kdtree"))
+            self.assertEqual([x.documentos for x in barrido], [x.documentos for x in arbol])
+        self.assertEqual(vectores.vecinos(MOTOR, ejemplo, "kdtree", "dispersion", 2, 3, [1])[0].documentos[0][0], 5)
+        solo = vectores.vecinos(MOTOR, ejemplo, "kdtree", "terminos", 2, 3, [1])[0]
+        self.assertEqual((solo.documentos, solo.evaluaciones, solo.vectores), ((), 0, 1))
+        for metodo, proyeccion, d, k, entrada in (
+                ("otro", "terminos", "2", "1", b"1\n"), ("kdtree", "otra", "2", "1", b"1\n"),
+                ("kdtree", "terminos", "0", "1", b"1\n"), ("kdtree", "terminos", "2", "0", b"1\n"),
+                ("kdtree", "terminos", "2", "1", b"6\n"), ("barrido", "terminos", "2", "1", b"0\n")):
+            p = subprocess.run([MOTOR, "vectores", metodo, proyeccion, d, k, ejemplo], input=entrada, capture_output=True)
+            self.assertEqual(p.returncode, 2)
+        self.assertEqual(vectores.recall([(1, 0.5), (2, 0.4)], [(2, 0.1), (3, 0.2)]), 0.5)
+        self.assertEqual(vectores.recall([], []), 1)
 
     def test_lectura_de_colecciones(self):
         with TemporaryDirectory() as carpeta:
