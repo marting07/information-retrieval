@@ -162,16 +162,27 @@ impl DocumentIndex {
     /// Los k documentos de mayor puntaje. A igual puntaje gana la línea menor.
     /// Solo aparecen documentos con puntaje positivo.
     pub fn search(&self, query: &str, model: Model, k: NonZeroUsize) -> DocumentResults {
+        let terms = count(query);
+        let known = terms
+            .iter()
+            .filter_map(|(term, tf)| Some((*self.terms.get(term)?, *tf)));
+        self.rank(known, model, k, None)
+    }
+
+    /// Recorre las listas de los términos (número, frecuencia) y omite el documento `skip`, desde cero.
+    fn rank(
+        &self,
+        terms: impl Iterator<Item = (usize, u32)>,
+        model: Model,
+        k: NonZeroUsize,
+        skip: Option<usize>,
+    ) -> DocumentResults {
         let n = self.lengths.len() as f64;
         let mut scores = vec![0.0; self.lengths.len()];
         let mut seen = vec![false; self.lengths.len()];
-        let mut touched = Vec::new();
         let mut visited = 0;
         let mut query_norm = 0.0;
-        for (term, query_tf) in count(query) {
-            let Some(&t) = self.terms.get(&term) else {
-                continue;
-            };
+        for (t, query_tf) in terms {
             let list = &self.postings[self.starts[t]..self.starts[t + 1]];
             visited += list.len();
             let df = list.len() as f64;
@@ -180,28 +191,35 @@ impl DocumentIndex {
                 Model::Bm25 => f64::from(query_tf) * (1.0 + (n - df + 0.5) / (df + 0.5)).ln(),
             };
             query_norm += query_weight.powi(2);
+            let gain = |tf| query_weight * (log_frequency(tf) * (n / df).ln());
+            // Casi todas las frecuencias son pequeñas. La tabla evita un logaritmo por entrada.
+            let gains: [f64; 16] = std::array::from_fn(|tf| gain(tf as u32));
             for &(doc, tf) in list {
                 let doc = doc as usize;
-                if !seen[doc] {
-                    seen[doc] = true;
-                    touched.push(doc);
-                }
-                scores[doc] += query_weight
-                    * match model {
-                        Model::TfIdf => log_frequency(tf) * (n / df).ln(),
-                        Model::Bm25 => {
-                            let tf = f64::from(tf);
-                            let length = f64::from(self.lengths[doc]) / self.mean_length;
-                            tf * (K1 + 1.0) / (tf + K1 * (1.0 - B + B * length))
-                        }
-                    };
+                seen[doc] = true;
+                scores[doc] += match model {
+                    Model::TfIdf => match gains.get(tf as usize) {
+                        Some(&gain) => gain,
+                        None => gain(tf),
+                    },
+                    Model::Bm25 => {
+                        let tf = f64::from(tf);
+                        let length = f64::from(self.lengths[doc]) / self.mean_length;
+                        query_weight * (tf * (K1 + 1.0) / (tf + K1 * (1.0 - B + B * length)))
+                    }
+                };
             }
         }
-        let matched = touched.len();
+        if let Some(doc) = skip {
+            seen[doc] = false;
+        }
+        let mut matched = 0;
+        let query_norm = query_norm.sqrt();
         let mut hits: Vec<DocumentHit> = Vec::new();
-        for doc in touched {
+        for doc in (0..seen.len()).filter(|&doc| seen[doc]) {
+            matched += 1;
             let score = match model {
-                Model::TfIdf => scores[doc] / (query_norm.sqrt() * self.norms[doc]),
+                Model::TfIdf => scores[doc] / (query_norm * self.norms[doc]),
                 Model::Bm25 => scores[doc],
             };
             // Un término presente en todos los documentos no aporta a TF-IDF.
@@ -221,5 +239,56 @@ impl DocumentIndex {
             visited,
             matched,
         }
+    }
+}
+
+/// Vectores TF-IDF por documento, para buscar los más parecidos a uno dado.
+pub struct SimilarDocuments<'a> {
+    index: &'a DocumentIndex,
+    /// Los términos del documento d son `terms[starts[d]..starts[d + 1]]`.
+    starts: Vec<usize>,
+    /// Pares (término, frecuencia), en orden de término.
+    terms: Vec<(u32, u32)>,
+}
+
+impl<'a> SimilarDocuments<'a> {
+    /// Traspone las listas del índice: de documentos por término a términos por documento.
+    pub fn new(index: &'a DocumentIndex) -> Self {
+        let mut starts = vec![0; index.len() + 1];
+        for &(doc, _) in &index.postings {
+            starts[doc as usize + 1] += 1;
+        }
+        for d in 0..index.len() {
+            starts[d + 1] += starts[d];
+        }
+        let mut next = starts.clone();
+        let mut terms = vec![(0, 0); index.postings.len()];
+        for t in 0..index.terms.len() {
+            for &(doc, tf) in &index.postings[index.starts[t]..index.starts[t + 1]] {
+                let place = &mut next[doc as usize];
+                terms[*place] = (u32::try_from(t).expect("menos de 2^32 términos"), tf);
+                *place += 1;
+            }
+        }
+        Self {
+            index,
+            starts,
+            terms,
+        }
+    }
+
+    /// Los k documentos con mayor coseno respecto al de la línea `id`, sin incluirlo.
+    /// `None` si la línea no existe. Un vector nulo no se parece a ninguno.
+    pub fn search(&self, id: usize, k: NonZeroUsize) -> Option<DocumentResults> {
+        let doc = id.checked_sub(1).filter(|&d| d < self.index.len())?;
+        let own = &self.terms[self.starts[doc]..self.starts[doc + 1]];
+        let terms = own.iter().map(|&(t, tf)| (t as usize, tf));
+        Some(self.index.rank(terms, Model::TfIdf, k, Some(doc)))
+    }
+
+    /// Capacidad de los vectores, sin contar el índice invertido.
+    pub fn allocated_bytes(&self) -> usize {
+        self.starts.capacity() * size_of::<usize>()
+            + self.terms.capacity() * size_of::<(u32, u32)>()
     }
 }

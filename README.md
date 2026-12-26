@@ -175,6 +175,14 @@ línea del archivo es un documento.
 printf 'espacios métricos\n' | ./target/debug/proximidad documentos bm25 3 ejemplos/documentos.txt
 ```
 
+## Fase 4b · Documentos parecidos
+
+La [fase 4b](docs/fase4b/README.md) recibe la línea de un documento y encuentra los más parecidos con vectores TF-IDF y coseno.
+
+```sh
+printf '1\n' | ./target/debug/proximidad parecidos 3 ejemplos/documentos.txt
+```
+
 ## Verificación local
 
 ```sh

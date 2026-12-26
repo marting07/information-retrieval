@@ -1,4 +1,4 @@
-use proximidad::{DocumentIndex, Model, tokenize};
+use proximidad::{DocumentIndex, Model, SimilarDocuments, tokenize};
 use std::num::NonZeroUsize;
 
 fn n(value: usize) -> NonZeroUsize {
@@ -112,4 +112,40 @@ fn a_term_in_every_document_has_no_tfidf_weight() {
     assert_eq!((r.hits.len(), r.visited, r.matched), (2, 2, 2));
     let empty = DocumentIndex::from_text("");
     assert!(empty.is_empty() && empty.search("a", Model::Bm25, n(1)).hits.is_empty());
+}
+
+#[test]
+fn similar_documents_match_the_comparison_with_all_others() {
+    let index = DocumentIndex::from_text(&DOCS.join("\n"));
+    let similar = SimilarDocuments::new(&index);
+    for id in 1..=DOCS.len() {
+        let mut expected = exhaustive(DOCS[id - 1], Model::TfIdf);
+        expected.retain(|(_, other)| *other != id);
+        for k in 1..=7 {
+            let r = similar.search(id, n(k)).unwrap();
+            let ids: Vec<_> = r.hits.iter().map(|h| h.id).collect();
+            let wanted: Vec<_> = expected.iter().take(k).map(|(_, other)| *other).collect();
+            assert_eq!(ids, wanted, "{id} {k}");
+            for (hit, (score, _)) in r.hits.iter().zip(&expected) {
+                assert!((hit.score - score).abs() < 1e-12);
+            }
+        }
+    }
+    // La copia aparece con coseno 1 y el documento de consulta nunca.
+    let copy = similar.search(1, n(1)).unwrap().hits[0];
+    assert!(copy.id == 6 && (copy.score - 1.0).abs() < 1e-12);
+    assert!(similar.search(0, n(1)).is_none() && similar.search(7, n(1)).is_none());
+}
+
+#[test]
+fn a_document_without_weight_resembles_nothing() {
+    // El primero solo tiene el término común. Los otros no comparten nada más.
+    let index = DocumentIndex::from_text("a\na b\na c\n");
+    let similar = SimilarDocuments::new(&index);
+    for id in 1..=3 {
+        assert!(similar.search(id, n(3)).unwrap().hits.is_empty());
+    }
+    let index = DocumentIndex::from_text("\na b\nb c\n");
+    let empty = SimilarDocuments::new(&index).search(1, n(3)).unwrap();
+    assert_eq!((empty.hits.len(), empty.visited, empty.matched), (0, 0, 0));
 }
