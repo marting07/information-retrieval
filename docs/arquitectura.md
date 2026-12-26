@@ -249,6 +249,20 @@ sin vector produce una fila con `rank` 0. Una línea inexistente termina con có
 `shingles` y `postings`. Aquí `candidates` cuenta las parejas propuestas y verificadas, y `build_ns` incluye calcular las firmas. La firma admite
 hasta 4096 valores.
 
+## Grafos de la fase 7
+
+`proximidad grafos CANDIDATOS GRADOS K PRESUPUESTOS DOCUMENTOS` lee una consulta de texto por línea. `GRADOS` y `PRESUPUESTOS` admiten
+varios enteros separados por comas. Construye un grafo HSP y uno k-NN por grado, y repite las consultas con cada presupuesto.
+
+| Campo | Alcance | Significado |
+| --- | --- | --- |
+| `graph`, `budget` | Fila | `hsp` o `knn-GRADO`, y máximo de cosenos por consulta. |
+| `query_id`, `rank`, `doc_id`, `score` | Fila | Como en la fase 4a. El puntaje es el coseno. |
+| `elapsed_ns`, `evaluations` | Consulta | Tiempo de búsqueda en nanosegundos y cosenos calculados. |
+| `graph_ns`, `links` | Grafo | Tiempo de elegir los enlaces y total de enlaces, contando ambos sentidos. |
+| `index_bytes` | Grafo | Capacidad de los vectores y enlaces, sin la lista de candidatos ni el índice invertido. |
+| `neighbors_ns`, `documents` | Lote | Tiempo de buscar los candidatos, con todos los procesadores, y documentos. |
+
 ## Compatibilidad con la fase 0
 
 `proximidad demo ID [ID ...]` y `python3 -m laboratorio.demo` conservan su

@@ -3,7 +3,7 @@
 
 use proximidad::{
     BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, KdTree, MinHashIndex,
-    Model, PermutationIndex, Projection, Search, ShingleIndex, SimilarDocuments,
+    Model, Neighborhoods, PermutationIndex, Projection, Search, ShingleIndex, SimilarDocuments,
 };
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -351,6 +351,67 @@ fn minhash(
     output.flush()
 }
 
+/// Construye una vez los grafos y repite las consultas con cada presupuesto.
+fn graphs(
+    mut output: impl Write,
+    candidates: NonZeroUsize,
+    degrees: &[NonZeroUsize],
+    k: NonZeroUsize,
+    budgets: &[NonZeroUsize],
+    path: &str,
+) -> io::Result<()> {
+    let index = DocumentIndex::from_text(&std::fs::read_to_string(path)?);
+    let start = Instant::now();
+    let space = Neighborhoods::new(&SimilarDocuments::new(&index), candidates);
+    let shared = format!("{},{}", start.elapsed().as_nanos(), index.len());
+    let queries = io::stdin().lock().lines().collect::<Result<Vec<_>, _>>()?;
+    writeln!(
+        output,
+        "graph,budget,query_id,rank,doc_id,score,elapsed_ns,evaluations,graph_ns,links,index_bytes,neighbors_ns,documents"
+    )?;
+    let kinds = std::iter::once(None).chain(degrees.iter().map(Some));
+    for degree in kinds {
+        let start = Instant::now();
+        let (name, graph) = match degree {
+            None => ("hsp".to_string(), space.half_space()),
+            Some(degree) => (format!("knn-{degree}"), space.nearest(*degree)),
+        };
+        let fixed = format!(
+            "{},{},{},{shared}",
+            start.elapsed().as_nanos(),
+            graph.link_count(),
+            space.allocated_bytes() + graph.allocated_bytes()
+        );
+        for budget in budgets {
+            for (i, query) in queries.iter().enumerate() {
+                let start = Instant::now();
+                let found = graph.search(query, k, *budget);
+                let elapsed = start.elapsed().as_nanos();
+                let head = format!("{name},{budget},{}", i + 1);
+                let tail = format!("{elapsed},{},{fixed}", found.evaluations);
+                if found.hits.is_empty() {
+                    writeln!(output, "{head},0,,,{tail}")?;
+                }
+                for (rank, hit) in found.hits.iter().enumerate() {
+                    writeln!(
+                        output,
+                        "{head},{},{},{},{tail}",
+                        rank + 1,
+                        hit.id,
+                        hit.score
+                    )?;
+                }
+            }
+        }
+    }
+    output.flush()
+}
+
+/// Enteros positivos separados por comas.
+fn list(text: &str) -> Option<Vec<NonZeroUsize>> {
+    text.split(',').map(|part| part.parse().ok()).collect()
+}
+
 fn vectors(
     mut output: impl Write,
     tree: bool,
@@ -503,6 +564,19 @@ fn main() -> ExitCode {
             }
             minhash(&mut output, width, threshold, bands, rows, path)
         }
+        [cmd, candidates, degrees, k, budgets, path]
+            if cmd == "grafos" && matches!(method, Method::Scan) =>
+        {
+            let (Ok(candidates), Some(degrees), Ok(k), Some(budgets)) =
+                (candidates.parse(), list(degrees), k.parse(), list(budgets))
+            else {
+                eprintln!(
+                    "Se requieren enteros ≥ 1. GRADOS y PRESUPUESTOS admiten varios separados por comas."
+                );
+                return ExitCode::from(2);
+            };
+            graphs(&mut output, candidates, &degrees, k, &budgets, path)
+        }
         [cmd, how, projection, dims, k, path]
             if cmd == "vectores" && matches!(method, Method::Scan) =>
         {
@@ -547,7 +621,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad minhash W UMBRAL BANDAS FILAS DOCUMENTOS\n     proximidad vectores (barrido | kdtree) (terminos | dispersion) D K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad minhash W UMBRAL BANDAS FILAS DOCUMENTOS\n     proximidad grafos CANDIDATOS GRADOS K PRESUPUESTOS DOCUMENTOS < consultas.txt\n     proximidad vectores (barrido | kdtree) (terminos | dispersion) D K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }
