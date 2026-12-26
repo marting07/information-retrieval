@@ -156,6 +156,11 @@ Sin límite, el proceso recorre todo lo pendiente y puede tardar cerca de un dí
 Abre `results/metodos/escala.html` para ver las series terminadas. El primer
 punto del perfil completo aparece al confirmar diez bloques.
 
+## Fase 3b.4 · Distribución de distancias
+
+La [fase 3b.4](docs/fase3b4/README.md) muestra que las distancias entre palabras se concentran y
+que por eso los índices descartan poco con radio 3.
+
 ## Verificación local
 
 ```sh

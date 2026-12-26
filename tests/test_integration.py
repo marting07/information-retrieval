@@ -1,7 +1,10 @@
 import subprocess
 import unittest
 from pathlib import Path
+from statistics import fmean, pvariance
+from tempfile import TemporaryDirectory
 
+from laboratorio import distancias
 from laboratorio.demo import Resultado, ejecutar
 
 MOTOR = Path(__file__).resolve().parents[1] / "target/debug/proximidad"
@@ -348,3 +351,35 @@ class Permutantes(unittest.TestCase):
         for otros in [dict(bkt=True), dict(fqt=1), dict(fhfqt=0)]:
             with self.assertRaises(ValueError):
                 buscar(MOTOR, ruta, "radio", 1, ["ab"], permutantes=(2, 3), **otros)
+
+    def test_distribucion_de_distancias_contra_calculo_directo(self):
+        def lev(a, b):
+            fila = list(range(len(b) + 1))
+            for i, x in enumerate(a, 1):
+                previa, fila = fila, [i]
+                for j, y in enumerate(b, 1):
+                    fila.append(min(previa[j] + 1, fila[-1] + 1, previa[j-1] + (x != y)))
+            return fila[-1]
+
+        palabras = [a + b + c for a in ("p", "ma", "niñ") for b in "aeiou" for c in ("", "s", "tos", "ción")]
+        consultas = ["pato", "niñas", "macion"]
+        muestra = 30
+        with TemporaryDirectory() as carpeta:
+            r = distancias.medir(MOTOR, carpeta, palabras, consultas, muestra=muestra, semilla=7)
+            lineas = (Path(carpeta) / "muestra.txt").read_text(encoding="utf-8").splitlines()
+        resto, pivotes = lineas[:muestra], lineas[muestra:]
+        directas = [lev(q, w) for q in consultas for w in resto]
+        todas = r["todas"]
+        self.assertAlmostEqual(todas["media"], fmean(directas))
+        self.assertAlmostEqual(todas["rho"], fmean(directas) ** 2 / (2 * pvariance(directas)))
+        for d, porcentaje in enumerate(todas["histograma"]):
+            self.assertAlmostEqual(porcentaje, 100 * directas.count(d) / len(directas))
+        for (cantidad, radio), porcentaje in todas["quedan"].items():
+            quedan = sum(all(abs(lev(q, p) - lev(w, p)) <= radio for p in pivotes[:cantidad])
+                         for q in consultas for w in resto)
+            self.assertAlmostEqual(porcentaje, 100 * quedan / len(directas))
+        for radio, porcentaje in todas["longitud"].items():
+            quedan = sum(abs(len(q) - len(w)) <= radio for q in consultas for w in resto)
+            self.assertAlmostEqual(porcentaje, 100 * quedan / len(directas))
+        self.assertEqual(sum(g["consultas"] for g in r["largos"].values()), len(consultas))
+
