@@ -101,7 +101,9 @@ consultar(q, modo)
     mientras queden nodos pendientes
         extraer (p, cota), en k-NN el de menor cota de todos los pendientes
         si cota > radio actual, contar la rama descartada y continuar
-        D ← distancia(q, p)
+        t ← radio actual + mayor arista de p, o solo el radio si p es hoja
+        D ← distancia(q, p) con límite t
+        si D supera t, contar todas sus ramas como descartadas y continuar
         si D ≤ radio actual, ofrecer al montículo cada línea de p con distancia D
         para cada arista e hacia un hijo
             nueva ← máximo(cota, |D − e|)
@@ -109,6 +111,10 @@ consultar(q, modo)
             en otro caso, guardar (hijo, nueva) como pendiente
     devolver el montículo ordenado por distancia y línea
 ```
+
+El [límite](../fase1/README.md#distancia-con-límite) no cambia qué se visita. Si D supera
+el radio más la mayor arista, |D − e| supera el radio para todas las aristas. Las trazas
+del visor calculan siempre la distancia completa.
 
 ## Complejidad y límites
 

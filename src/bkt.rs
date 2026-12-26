@@ -1,6 +1,7 @@
 //! Árbol de Burkhard y Keller sobre Levenshtein. Los nodos usan índices
 //! en un vector para evitar recursión incluso en árboles degenerados.
-use super::{Candidates, Dictionary, Frontier, Hit, Results, Search, distance, queue_children};
+use super::{Candidates, Dictionary, Frontier, Hit, Results, Search};
+use super::{distance, distance_within, queue_children};
 use crate::trace::{Action, NodeView, Step, capture};
 use std::mem::size_of;
 use std::ops::Range;
@@ -119,7 +120,7 @@ impl BkTree {
 
     /// Una evaluación por nodo visitado, aunque incluya varios registros.
     pub fn search(&self, query: &str, mode: Search) -> BkResults {
-        self.run(query, mode, |_, _, _, _| {})
+        self.run(query, mode, false, |_, _, _, _| {})
     }
 
     /// Estructura del índice con identificadores de línea basados en uno.
@@ -139,7 +140,7 @@ impl BkTree {
     /// La traza copia candidatos en cada paso. Reservar para ejemplos pequeños.
     pub fn trace(&self, query: &str, mode: Search) -> (BkResults, Vec<Step>) {
         let mut steps = Vec::new();
-        let result = self.run(query, mode, |node, action, value, state| {
+        let result = self.run(query, mode, true, |node, action, value, state| {
             let id = match action {
                 Action::Bkt => self.records(node)[0] + 1,
                 _ => 0,
@@ -153,6 +154,7 @@ impl BkTree {
         &self,
         query: &str,
         mode: Search,
+        exact: bool, // la traza muestra siempre la distancia real
         mut observe: impl FnMut(usize, Action, usize, &Candidates),
     ) -> BkResults {
         let query: Vec<_> = query.chars().collect();
@@ -172,8 +174,20 @@ impl BkTree {
                 continue;
             }
             let word = &self.text[self.span(index, |n| n.text)];
-            let d = distance(&query, word, &mut row);
+            let children = self.children(index);
+            // Más allá de la arista mayor más el radio no hay coincidencia ni
+            // hijo que visitar. En una hoja basta el radio.
+            let limit = if exact {
+                usize::MAX
+            } else {
+                let widest = children.iter().map(|&(edge, _)| edge).max().unwrap_or(0);
+                candidates.radius().saturating_add(widest)
+            };
             evaluations += 1;
+            let Some(d) = distance_within(&query, word, limit, &mut row) else {
+                pruned_branches += children.len();
+                continue;
+            };
             if d <= candidates.radius() {
                 for &record in self.records(index) {
                     candidates.offer(Hit {
@@ -186,7 +200,7 @@ impl BkTree {
             observe(index, Action::Bkt, d, &candidates);
             pruned_branches += queue_children(
                 &mut pending,
-                self.children(index),
+                children,
                 lower,
                 d,
                 candidates.radius(),

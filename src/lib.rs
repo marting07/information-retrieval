@@ -39,6 +39,51 @@ fn distance(a: &[char], b: &[char], row: &mut Vec<usize>) -> usize {
     row[short.len()]
 }
 
+/// Distancia exacta si no supera `limit`, o `None` en cuanto se sabe que lo supera.
+///
+/// Alejarse c diagonales del inicio cuesta al menos |c| y volver a la que termina
+/// en la última celda cuesta otro tanto. Solo se calcula la banda de diagonales
+/// en la que ambos costos caben en el límite.
+fn distance_within(a: &[char], b: &[char], limit: usize, row: &mut Vec<usize>) -> Option<usize> {
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    let gap = long.len() - short.len();
+    if gap > limit {
+        return None;
+    }
+    if limit >= long.len() {
+        return Some(distance(short, long, row)); // nunca supera la longitud mayor
+    }
+    let above = (limit - gap) / 2;
+    let below = gap + above;
+    let far = limit + 1; // fuera de la banda
+    row.clear();
+    row.extend((0..=short.len()).map(|j| if j <= above { j } else { far }));
+    for (i, x) in long.iter().enumerate() {
+        let first = (i + 1).saturating_sub(below).max(1);
+        let last = (i + 1 + above).min(short.len());
+        let mut diagonal = row[first - 1];
+        let mut left = far;
+        if first == 1 {
+            left = if i < below { i + 1 } else { far };
+            row[0] = left;
+        }
+        let mut best = left;
+        for (cell, y) in row[first..=last].iter_mut().zip(&short[first - 1..last]) {
+            let value = (*cell + 1)
+                .min(left + 1)
+                .min(diagonal + usize::from(x != y));
+            diagonal = *cell;
+            *cell = value;
+            left = value;
+            best = best.min(value);
+        }
+        if best > limit {
+            return None; // las filas siguientes no pueden bajar
+        }
+    }
+    Some(row[short.len()]).filter(|&d| d <= limit)
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum Search {
     Radius(usize),
@@ -88,7 +133,8 @@ impl Dictionary {
         self.run(query, mode, |_, _, _| {})
     }
 
-    /// Barrido que omite la distancia cuando la longitud basta para descartar.
+    /// Barrido que omite la distancia cuando la longitud basta para descartar y
+    /// deja de calcularla cuando supera el radio.
     /// Pasar de m a n caracteres exige al menos |m − n| inserciones o borrados.
     pub fn filtered_search(&self, query: &str, mode: Search) -> Results {
         let query: Vec<_> = query.chars().collect();
@@ -97,14 +143,17 @@ impl Dictionary {
         let mut evaluations = 0;
         for (index, word) in self.words.iter().enumerate() {
             // Una cota igual al radio puede ganar un empate por número de línea.
-            if query.len().abs_diff(word.len()) > candidates.radius() {
+            let radius = candidates.radius();
+            if query.len().abs_diff(word.len()) > radius {
                 continue;
             }
             evaluations += 1;
-            candidates.offer(Hit {
-                distance: distance(&query, word, &mut row),
-                id: index + 1,
-            });
+            if let Some(distance) = distance_within(&query, word, radius, &mut row) {
+                candidates.offer(Hit {
+                    distance,
+                    id: index + 1,
+                });
+            }
         }
         candidates.finish(evaluations)
     }
@@ -296,4 +345,41 @@ fn queue_children(
     }
     pending.raise_best(children.len() - pruned);
     pruned
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_distance_matches_the_full_one_for_every_limit() {
+        // Todas las cadenas de hasta cinco letras sobre dos símbolos, más pares largos.
+        let mut words = vec![Vec::new()];
+        for len in 1..=5 {
+            for bits in 0..(1 << len) {
+                words.push(
+                    (0..len)
+                        .map(|i| if bits & (1 << i) == 0 { 'a' } else { 'ñ' })
+                        .collect(),
+                );
+            }
+        }
+        let long = [
+            "recuperación",
+            "recreación",
+            "operaciones",
+            "paralelepípedo",
+        ];
+        words.extend(long.iter().map(|w| w.chars().collect::<Vec<_>>()));
+        let (mut full, mut banded) = (Vec::new(), Vec::new());
+        for a in &words {
+            for b in &words {
+                let d = distance(a, b, &mut full);
+                for limit in (0..=16).chain([usize::MAX]) {
+                    let expected = (d <= limit).then_some(d);
+                    assert_eq!(distance_within(a, b, limit, &mut banded), expected);
+                }
+            }
+        }
+    }
 }
