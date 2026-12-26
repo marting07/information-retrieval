@@ -152,7 +152,7 @@ Se cumple `evaluations = levels + candidates`.
 Usa `--permutantes P B` o `buscar(..., permutantes=(P, B))`. Se requieren
 dos enteros positivos. P es el número de referencias y B el máximo de líneas
 que se verifican. En un diccionario no vacío P debe caber en el conjunto
-de cadenas distintas. El ejecutable devuelve código 2 si los parámetros
+de cadenas distintas y no pasar de 256. El ejecutable devuelve código 2 si los parámetros
 son inválidos. En el diccionario vacío se construye un índice sin referencias.
 Una búsqueda por radio puede omitir coincidencias y k vecinos puede devolver
 menos de k líneas cuando el presupuesto o el diccionario son pequeños.

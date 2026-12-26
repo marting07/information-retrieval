@@ -4,7 +4,8 @@ from pathlib import Path
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import distancias
+from laboratorio import distancias, permutantes_escala
+from laboratorio.buscar import Vecino
 from laboratorio.demo import Resultado, ejecutar
 
 MOTOR = Path(__file__).resolve().parents[1] / "target/debug/proximidad"
@@ -383,3 +384,19 @@ class Permutantes(unittest.TestCase):
             self.assertAlmostEqual(porcentaje, 100 * quedan / len(directas))
         self.assertEqual(sum(g["consultas"] for g in r["largos"].values()), len(consultas))
 
+    def test_calidad_de_permutantes_contra_barrido(self):
+        exacta = (Vecino(1, "casa", 0), Vecino(2, "cosa", 1))
+        otra = (Vecino(1, "casa", 0), Vecino(3, "masa", 1))
+        lejana = (Vecino(1, "casa", 0), Vecino(4, "perro", 5))
+        self.assertEqual(permutantes_escala.recall(exacta, otra), 0.5)
+        self.assertEqual(permutantes_escala.igual_de_cerca(exacta, otra), 1)
+        self.assertEqual(permutantes_escala.igual_de_cerca(exacta, lejana), 0.5)
+        self.assertIsNone(permutantes_escala.igual_de_cerca((), otra))
+        palabras = [a + b + c for a in ("p", "ma", "ni") for b in "aeiou" for c in ("", "s", "tos")]
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "palabras.txt"
+            ruta.write_text("\n".join(palabras) + "\n", encoding="utf-8", newline="\n")
+            filas = permutantes_escala.comparar(MOTOR, ruta, "radio", 1, ["pa"], ["matos", "nis"],
+                                                [(4, 1), (4, len(palabras))])
+        self.assertEqual([f[1:3] for f in filas[:3] + filas[4:]], [(1, 1)] * 4)
+        self.assertLess(filas[3][1], 1)

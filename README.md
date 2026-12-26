@@ -145,7 +145,8 @@ bloques reanudables. También hay un [piloto de los siete tamaños](docs/fase3b2
 
 La [fase 3b.3](docs/fase3b3/README.md) repite la matriz con barrido, barrido filtrado, BKT y
 FQA. Los índices tuvieron menor mediana en las [112 combinaciones](docs/fase3b3/resultados.md).
-Con el motor actual, más rápido, casi empatan con el barrido filtrado en radio 3. Para empezar con dos bloques y consultar el avance sin medir de nuevo, ejecuta
+Con el motor actual, más rápido, casi empatan con el barrido filtrado en radio 3. Los [permutantes](docs/fase3b3/permutantes.md)
+no compensan para palabras. Para empezar con dos bloques y consultar el avance sin medir de nuevo, ejecuta
 
 ```sh
 python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/metodos.sqlite --limite 2
