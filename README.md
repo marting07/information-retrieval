@@ -144,7 +144,7 @@ bloques reanudables. También hay un [piloto de los siete tamaños](docs/fase3b2
 ## Fase 3b.3 · Comparar los métodos exactos
 
 La [fase 3b.3](docs/fase3b3/README.md) repite la matriz con barrido, barrido filtrado, BKT y
-FQA. Para empezar con dos bloques y consultar el avance sin medir de nuevo, ejecuta
+FQA. Los índices tuvieron menor mediana en las [112 combinaciones](docs/fase3b3/resultados.md). Para empezar con dos bloques y consultar el avance sin medir de nuevo, ejecuta
 
 ```sh
 python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/metodos.sqlite --limite 2

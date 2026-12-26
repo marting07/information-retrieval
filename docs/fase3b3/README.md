@@ -13,11 +13,71 @@ sus datos en memoria. Aquí se repite la matriz con el árbol corregido y tres r
 El FHFQT se omite porque el FQA contiene la misma información y fue más rápido. FQT y
 permutantes quedan para otra entrega. Los permutantes son aproximados y necesitan medir recall.
 
-**Estado.** El programa está listo y falta ejecutar la matriz completa.
+## Resultados
+
+La matriz terminó el 26 de diciembre de 2026 con 5 600 bloques y sin errores. Cada respuesta coincidió
+con la del barrido. La [tabla completa](resultados.md) tiene las 112 combinaciones de tamaño,
+idioma y consulta. Medianas en ms para un millón de formas, con la menor en negritas.
+
+| Consulta | Barrido | Filtrado | BKT | FQA 16 | FQA 24 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| es, radio 1 | 61,5 | 24,4 | 1,45 | 1,08 | **0,84** |
+| es, radio 2 | 61,6 | 35,9 | 16,0 | 16,4 | **13,5** |
+| es, radio 3 | 61,6 | 44,1 | 37,5 | 38,7 | **37,0** |
+| es, 5 vecinos | 61,9 | 32,3 | 1,67 | 1,70 | **1,39** |
+| es, 10 vecinos | 61,8 | 36,9 | **2,12** | 3,63 | 3,05 |
+| en, radio 1 | 58,0 | 27,3 | 1,68 | 1,48 | **1,10** |
+| en, radio 2 | 57,7 | 38,4 | 17,5 | 18,9 | **15,7** |
+| en, radio 3 | 58,2 | 45,7 | 38,8 | 39,8 | **38,7** |
+| en, 5 vecinos | 58,0 | 32,0 | 1,92 | 2,34 | **1,82** |
+| en, 10 vecinos | 58,0 | 36,1 | **2,47** | 4,69 | 3,85 |
+
+Este es el número de combinaciones en que cada método fue el más rápido.
+
+| Medida | Barrido | Filtrado | BKT | FQA 16 | FQA 24 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mediana | 0 | 0 | 44 | 6 | 62 |
+| p95 | 0 | 1 | 95 | 0 | 16 |
+
+- **Los índices compensan.** Los tres tuvieron menor mediana que ambos barridos en las 112
+  combinaciones. En p95, algún índice pierde contra el barrido filtrado en 10, todas con
+  50 000 formas o menos.
+- **FQA 24 suele ganar en la consulta típica y BKT en las lentas.** Con un millón de formas,
+  BKT tiene el menor p95 en las 16 combinaciones.
+- **Con radio 3 la ventaja es corta.** Con un millón de formas, el mejor índice tarda entre 15 y
+  16 % menos que el barrido filtrado.
+- **El tiempo sigue creciendo con N.** De 100 000 a un millón de formas, con radio 2 y 3 los
+  índices crecen casi en proporción a N, con exponentes entre 0,90 y 1,02. Con radio 1 el
+  exponente va de 0,72 a 0,86. Con 10 vecinos la mediana no crece de forma pareja, así que
+  esos dos puntos no bastan para describirla.
+- **Construir se paga pronto.** Con un millón de formas construir tarda cerca de 1,5 s con BKT,
+  1,1 a 1,3 con FQA 16 y 1,7 a 1,9 con FQA 24. Se amortiza en 43 a 88 consultas con radio 1 y 2 o
+  vecinos, y en 132 a 259 con radio 0 y 3. Los índices ocupan entre 61 y 78 MiB.
+
+El orden de inserción importa. El método ganador cambia entre semillas en 44 de las 112
+combinaciones. La razón entre la mayor y la menor mediana por semilla es típicamente de 1,13 a
+1,16 en los índices, y llega a 4,45 en el BKT con un vecino. En los barridos es menor que 1,07.
+
+## Cómo se midió
+
+Apple M2 Pro con 16 GiB, macOS 26.5.2, Rust 1.100.1 y Python 3.11.4, con el
+[código de la medición](https://github.com/marting07/information-retrieval/commit/147cb77b4b7c6bb2172c5fb7bc43854893a2280d).
+
+Los resultados unen dos corridas. En la primera, el equipo pasó parte del tiempo con batería y
+modo de bajo consumo, y los barridos tardaron cerca de 28 % más. La base no guarda la
+hora de cada bloque, así que se reconstruyó con las duraciones y el registro de energía. Se conservaron
+los 1 419 bloques medidos con corriente y se repitieron los 4 181 restantes, 3 258 medidos con batería
+y 923 dudosos. La repetición se hizo con corriente y sin pausas.
+
+- Antes de repetir se midieron de nuevo 20 bloques conservados. Las medianas de ambos barridos
+  cambiaron menos de 1 %.
+- Los conteos de distancias coinciden entre las dos corridas en los 5 600 bloques.
+- Con las mismas consultas, la razón entre bloques nuevos y conservados tiene mediana entre 0,98
+  y 1,00 en los barridos. Con 500 000 formas los nuevos fueron cerca de 2 % más rápidos.
 
 ## Medición previa
 
-Un millón de formas, semilla 1729, 100 consultas por idioma y tres repeticiones con el
+Se hizo antes de la matriz y no forma parte de ella. Un millón de formas, semilla 1729, 100 consultas por idioma y tres repeticiones con el
 orden alternado, en Apple M2 Pro con 16 GiB, macOS 26.5.2 y Rust 1.100.1. Cada celda da la mediana
 en ms y el porcentaje medio de distancias. El barrido calcula siempre el 100 %.
 
@@ -65,12 +125,15 @@ python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../esc
 python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/metodos.sqlite --informe results/metodos
 ```
 
-La segunda medición puede tardar cerca de un día. Repite la misma orden para continuar
+La segunda medición puede tardar cerca de un día. Mantén el equipo conectado a la corriente, porque
+el programa no detecta los cambios de energía. Repite la misma orden para continuar
 desde el último bloque confirmado.
 
 ## Límites
 
-- La medición previa usa una semilla y pocas consultas. No sustituye a la matriz.
+- Un solo equipo y dos vocabularios de subtítulos. Las consultas son palabras de 6 a 12 letras o una
+  omisión, tomadas de las 10 000 formas más frecuentes.
+- La clasificación de los bloques conservados se basa en horas reconstruidas, no registradas.
 - El barrido filtrado calcula completa cada distancia que no descarta. Cortar el cálculo al
   superar el radio podría reducir la ventaja de los índices, sobre todo con radio 3.
 - El FQA depende de los pivotes, que son las primeras formas de cada muestra barajada.
