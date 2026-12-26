@@ -11,14 +11,14 @@ Cada celda aproximada da el recall y la mediana. El completo usa 64 referencias 
 
 | Consulta | Mejor exacto | Completo, B 10 000 | Invertido, B 10 000 | Invertido, B 50 000 |
 | --- | ---: | ---: | ---: | ---: |
-| es, radio 1 | 0,98 | 99 % · 45,5 | 98 % · 4,33 | 100 % · 8,93 |
+| es, radio 1 | 0,98 | 99 % · 45,5 | 98 % · 4,33 | 99,8 % · 8,93 |
 | es, radio 2 | 15,4 | 88 % · 50,0 | 88 % · 5,29 | 97 % · 12,8 |
 | es, radio 3 | 37,1 | 65 % · 52,9 | 64 % · 7,05 | 86 % · 16,6 |
-| es, 10 vecinos | 3,32 | 97 % · 51,2 | 97 % · 5,96 | 100 % · 13,9 |
-| en, radio 1 | 1,52 | 99 % · 45,8 | 98 % · 4,12 | 100 % · 9,08 |
+| es, 10 vecinos | 3,32 | 97 % · 51,2 | 97 % · 5,96 | 99,6 % · 13,9 |
+| en, radio 1 | 1,52 | 99 % · 45,8 | 98 % · 4,12 | 99,9 % · 9,08 |
 | en, radio 2 | 18,8 | 87 % · 46,4 | 87 % · 5,59 | 97 % · 10,9 |
 | en, radio 3 | 44,3 | 64 % · 50,8 | 64 % · 6,25 | 86 % · 13,7 |
-| en, 10 vecinos | 11,6 | 95 % · 53,4 | 96 % · 6,27 | 100 % · 10,9 |
+| en, 10 vecinos | 11,6 | 95 % · 53,4 | 96 % · 6,27 | 99,6 % · 10,9 |
 
 - **Radio 2.** El invertido encuentra 97 % en 11 a 13 ms, frente a 15 a 19 ms del mejor exacto. Con 88 % baja a 5 o 6 ms.
 - **Radio 3.** Encuentra 86 % en 14 a 17 ms, frente a 37 a 44 ms. Es donde más gana y donde los índices exactos descartan menos.
