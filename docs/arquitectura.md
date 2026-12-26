@@ -214,6 +214,21 @@ no aparece ni cuenta en `matched`. Una línea inexistente termina con código 2.
 | `index_bytes` | Lote | Capacidad de los vectores y texto de los términos, sin la tabla de dispersión. |
 | `documents`, `terms`, `postings` | Lote | Documentos, términos distintos y entradas. |
 
+## Parejas de la fase 4c
+
+`proximidad copias W UMBRAL DOCUMENTOS` compara todas las parejas del archivo, sin leer la entrada estándar. Si ninguna
+llega al umbral produce una fila con ambos documentos en 0.
+
+| Campo | Alcance | Significado |
+| --- | --- | --- |
+| `first_id`, `second_id` | Fila | Líneas de la pareja, la menor primero. |
+| `jaccard` | Fila | Secuencias comunes entre secuencias distintas de ambos. |
+| `copy` | Fila | 1 si tienen las mismas palabras en el mismo orden. |
+| `elapsed_ns`, `build_ns` | Lote | Tiempo de comparación y de construcción en nanosegundos. |
+| `visited`, `candidates` | Lote | Entradas recorridas y parejas con alguna secuencia en común. |
+| `index_bytes` | Lote | Capacidad de los vectores. |
+| `documents`, `shingles`, `postings` | Lote | Documentos, secuencias distintas y entradas. |
+
 ## Compatibilidad con la fase 0
 
 `proximidad demo ID [ID ...]` y `python3 -m laboratorio.demo` conservan su

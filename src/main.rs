@@ -3,7 +3,7 @@
 
 use proximidad::{
     BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, Model,
-    PermutationIndex, Search, SimilarDocuments,
+    PermutationIndex, Search, ShingleIndex, SimilarDocuments,
 };
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -276,6 +276,46 @@ fn documents(
     output.flush()
 }
 
+fn copies(
+    mut output: impl Write,
+    width: NonZeroUsize,
+    threshold: f64,
+    path: &str,
+) -> io::Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    let start = Instant::now();
+    let index = ShingleIndex::from_text(&text, width);
+    let build = start.elapsed().as_nanos();
+    let start = Instant::now();
+    let found = index.pairs(threshold);
+    let tail = format!(
+        "{},{},{},{build},{},{},{},{}",
+        start.elapsed().as_nanos(),
+        found.visited,
+        found.candidates,
+        index.allocated_bytes(),
+        index.len(),
+        index.shingle_count(),
+        index.posting_count()
+    );
+    writeln!(
+        output,
+        "first_id,second_id,jaccard,copy,elapsed_ns,visited,candidates,build_ns,index_bytes,documents,shingles,postings"
+    )?;
+    if found.pairs.is_empty() {
+        writeln!(output, "0,0,,,{tail}")?;
+    }
+    for p in &found.pairs {
+        let copy = u8::from(p.copy);
+        writeln!(
+            output,
+            "{},{},{},{copy},{tail}",
+            p.first, p.second, p.jaccard
+        )?;
+    }
+    output.flush()
+}
+
 fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -342,6 +382,17 @@ fn main() -> ExitCode {
             };
             documents(&mut output, Some(model), k, path)
         }
+        [cmd, width, threshold, path] if cmd == "copias" && matches!(method, Method::Scan) => {
+            let (Ok(width), Ok(threshold)) = (width.parse(), threshold.parse::<f64>()) else {
+                eprintln!("Se requiere un W entero ≥ 1 y un umbral entre 0 y 1.");
+                return ExitCode::from(2);
+            };
+            if !(threshold > 0.0 && threshold <= 1.0) {
+                eprintln!("El umbral debe ser mayor que 0 y a lo sumo 1.");
+                return ExitCode::from(2);
+            }
+            copies(&mut output, width, threshold, path)
+        }
         [cmd, k, path] if cmd == "parecidos" && matches!(method, Method::Scan) => {
             let Ok(k) = k.parse() else {
                 eprintln!("Se requiere un k entero ≥ 1.");
@@ -363,7 +414,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }
