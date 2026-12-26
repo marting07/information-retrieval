@@ -67,11 +67,13 @@ class Resultado:
 
 
 def buscar(motor, ruta, modelo, k, consultas):
-    """Una respuesta por consulta, con pares de línea del documento y puntaje."""
+    """Una respuesta por consulta, con pares de línea del documento y puntaje.
+
+    Con modelo None cada consulta es la línea de un documento y se buscan los más parecidos."""
     if any("\n" in q or "\r" in q for q in consultas):
         raise ValueError("Cada consulta debe ocupar una línea")
     proceso = subprocess.run(
-        [str(motor.resolve()), "documentos", modelo, str(k), str(ruta)],
+        [str(motor.resolve()), *(["documentos", modelo] if modelo else ["parecidos"]), str(k), str(ruta)],
         input="".join(q + "\n" for q in consultas).encode(), capture_output=True, check=True)
     filas = csv.reader(io.StringIO(proceso.stdout.decode()), strict=True)
     if next(filas, None) != CABECERA:

@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import distancias, documentos, permutantes_escala
+from laboratorio import distancias, documentos, parecidos, permutantes_escala
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
@@ -458,6 +458,26 @@ class Permutantes(unittest.TestCase):
         ndcg, mrr, r10, r100 = documentos.calidad([1, 2, 3, *range(10, 18), 4], {3, 4})
         self.assertAlmostEqual(ndcg, 0.5 / (1 + 1 / 1.584962500721156))
         self.assertEqual((mrr, r10, r100), (1 / 3, 0.5, 1))
+
+    def test_documentos_parecidos_omiten_la_consulta(self):
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "documentos.txt"
+            ruta.write_text("casa azul\nperro rojo\n\ncasa azul\nperro azul\n", encoding="utf-8")
+            uno, vacio = documentos.buscar(MOTOR, ruta, None, 10, ["1", "3"])
+            self.assertEqual([d for d, _ in uno.documentos], [4, 5])
+            self.assertAlmostEqual(uno.documentos[0][1], 1)
+            self.assertEqual((uno.coincidentes, vacio.documentos), (2, ()))
+            for k, entrada in (("3", b"0\n"), ("3", b"6\n"), ("3", b"a\n"), ("0", b"1\n")):
+                p = subprocess.run([MOTOR, "parecidos", k, ruta], input=entrada, capture_output=True)
+                self.assertEqual(p.returncode, 2)
+            datos = Path(carpeta) / "a.json"
+            datos.write_text(json.dumps({"data": [{"paragraphs": [{"context": t} for t in ts]}
+                                                  for ts in (["x", "y"], ["x", "z"])]}), encoding="utf-8")
+            self.assertEqual(parecidos.de_preguntas(datos),
+                             {"x": ("a.json", 0), "y": ("a.json", 0), "z": ("a.json", 1)})
+        self.assertEqual(parecidos.elegir(["a", "b", "a"], 5, 1), [1, 3])
+        self.assertEqual(parecidos.aciertos(["a", "b", "a", "a"], 1, [3, 2]), (True, 0.5))
+        self.assertEqual(parecidos.aciertos(["a", "a"], 1, []), (False, 0))
 
     def test_lectura_de_colecciones(self):
         with TemporaryDirectory() as carpeta:

@@ -3,7 +3,7 @@
 
 use proximidad::{
     BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, Model,
-    PermutationIndex, Search,
+    PermutationIndex, Search, SimilarDocuments,
 };
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -225,14 +225,24 @@ fn search(mut output: impl Write, mode: Search, path: &str, method: Method) -> i
     Ok(())
 }
 
-fn documents(mut output: impl Write, model: Model, k: NonZeroUsize, path: &str) -> io::Result<()> {
+/// Sin modelo, cada consulta es la línea de un documento y se buscan los más parecidos.
+fn documents(
+    mut output: impl Write,
+    model: Option<Model>,
+    k: NonZeroUsize,
+    path: &str,
+) -> io::Result<()> {
     let text = std::fs::read_to_string(path)?;
     let start = Instant::now();
     let index = DocumentIndex::from_text(&text);
+    let similar = model.is_none().then(|| SimilarDocuments::new(&index));
     let build = format!(
         "{},{},{},{},{}",
         start.elapsed().as_nanos(),
-        index.allocated_bytes(),
+        index.allocated_bytes()
+            + similar
+                .as_ref()
+                .map_or(0, SimilarDocuments::allocated_bytes),
         index.len(),
         index.term_count(),
         index.posting_count()
@@ -244,7 +254,15 @@ fn documents(mut output: impl Write, model: Model, k: NonZeroUsize, path: &str) 
     for (i, line) in io::stdin().lock().lines().enumerate() {
         let query = line?;
         let start = Instant::now();
-        let found = index.search(&query, model, k);
+        let found = match (&similar, model) {
+            (Some(similar), _) => query.parse().ok().and_then(|id| similar.search(id, k)),
+            (None, Some(model)) => Some(index.search(&query, model, k)),
+            (None, None) => None,
+        };
+        let found = found.ok_or_else(|| {
+            let message = format!("Se requiere un documento entre 1 y {}.", index.len());
+            io::Error::new(io::ErrorKind::InvalidInput, message)
+        })?;
         let elapsed = start.elapsed().as_nanos();
         let tail = format!("{elapsed},{},{},{build}", found.visited, found.matched);
         if found.hits.is_empty() {
@@ -322,7 +340,14 @@ fn main() -> ExitCode {
                 eprintln!("Se requiere tfidf o bm25 y un k entero ≥ 1.");
                 return ExitCode::from(2);
             };
-            documents(&mut output, model, k, path)
+            documents(&mut output, Some(model), k, path)
+        }
+        [cmd, k, path] if cmd == "parecidos" && matches!(method, Method::Scan) => {
+            let Ok(k) = k.parse() else {
+                eprintln!("Se requiere un k entero ≥ 1.");
+                return ExitCode::from(2);
+            };
+            documents(&mut output, None, k, path)
         }
         [cmd, value, path] if cmd == "radio" || cmd == "knn" => {
             let mode = if cmd == "radio" {
@@ -338,7 +363,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }

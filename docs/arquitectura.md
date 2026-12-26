@@ -195,10 +195,13 @@ distintas. La respuesta puede omitir vecinos y con B ≥ N es exacta. El cliente
 
 Se cumple `evaluations = references + candidates`.
 
-## Búsqueda en documentos de la fase 4a
+## Búsqueda en documentos de las fases 4a y 4b
 
 `proximidad documentos (tfidf | bm25) K DOCUMENTOS` lee un documento por línea y una consulta por línea de la
 entrada estándar. Una consulta sin resultados produce una fila con `rank` 0 y sin documento.
+
+`proximidad parecidos K DOCUMENTOS` lee un número de línea por consulta y produce los mismos campos. El documento de consulta
+no aparece ni cuenta en `matched`. Una línea inexistente termina con código 2.
 
 | Campo | Alcance | Significado |
 | --- | --- | --- |

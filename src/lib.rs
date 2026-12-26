@@ -10,7 +10,9 @@ mod fqt;
 mod inverted;
 mod permutants;
 pub use bkt::{BkResults, BkTree};
-pub use documents::{DocumentHit, DocumentIndex, DocumentResults, Model, tokenize};
+pub use documents::{
+    DocumentHit, DocumentIndex, DocumentResults, Model, SimilarDocuments, tokenize,
+};
 pub use fqa::{FqArray, FqaResults};
 pub use fqt::{FqResults, FqTree};
 pub use inverted::{InvertedPermutations, InvertedResults};
