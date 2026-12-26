@@ -19,6 +19,8 @@ from laboratorio.corpus import externo, verificar
 CABECERA = ("query_id,rank,doc_id,score,elapsed_ns,visited,matched,"
             "build_ns,index_bytes,documents,terms,postings").split(",")
 GITHUB = "https://raw.githubusercontent.com"
+MESSIRVE = ("https://huggingface.co/datasets/spanish-ir/messirve/resolve/"
+            "64f6e654ad77f067a96e93e14274cbf4172869b8")
 FUENTES = {
     "scifact.tar.gz": (
         "https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz",
@@ -35,6 +37,15 @@ FUENTES = {
     "xquad-en.json": (
         f"{GITHUB}/google-deepmind/xquad/master/xquad.en.json",
         609_383, "e4c57d1c9143aaa1c5d265ba5987a65f4e69528d2a98f29d6e75019b10344f29"),
+    "messirve-mx.parquet": (
+        f"{MESSIRVE}/mx/test-00000-of-00001.parquet",
+        2_398_579, "3b83f80ddecda36369d44dcafb2fae0920702d8ff28d5ad0e780c19882f7f784"),
+    "messirve-test.parquet": (
+        f"{MESSIRVE}/full/test-00000-of-00001.parquet",
+        45_372_556, "d43001d843fef10857805b011ee0a2e3d95a2654fe0d38709ac6b3408637b19d"),
+    "messirve-train.parquet": (
+        f"{MESSIRVE}/full/train-00000-of-00001.parquet",
+        135_730_979, "593204a798b713c569bd225f30079de25adbde0fede54f15b86fcbf0d2fb99d7"),
 }
 MODELOS = ("tfidf", "bm25")
 K = 100
@@ -118,6 +129,27 @@ def preguntas(evaluacion, *otros):
     return Coleccion(list(numero), consultas, relevantes)
 
 
+def parrafos(filas_mexico, *otras):
+    """Une filas (consulta, párrafo). Las primeras son las consultas que se evalúan."""
+    numero = {}
+    for _, texto in (f for filas in (filas_mexico, *otras) for f in filas):
+        numero.setdefault(linea(texto), len(numero) + 1)
+    relevantes = {}
+    for consulta, texto in filas_mexico:
+        relevantes.setdefault(linea(consulta), set()).add(numero[linea(texto)])
+    return Coleccion(list(numero), list(relevantes), list(relevantes.values()))
+
+
+def messirve(*rutas):
+    """Búsquedas hechas desde México y los párrafos de Wikipedia de todos los países."""
+    try:
+        from pyarrow.parquet import read_table
+    except ImportError as error:
+        raise ValueError("MessIRve requiere pyarrow. Instálalo o usa --sin-messirve") from error
+    tablas = (read_table(r, columns=["query", "docid_text"]).to_pydict() for r in rutas)
+    return parrafos(*(list(zip(t["query"], t["docid_text"], strict=True)) for t in tablas))
+
+
 def obtener(directorio, nombre, descargar):
     direccion, tamano, sha = FUENTES[nombre]
     destino = directorio / nombre
@@ -133,14 +165,18 @@ def obtener(directorio, nombre, descargar):
     return destino
 
 
-def colecciones(directorio, descargar):
-    rutas = {nombre: obtener(directorio, nombre, descargar) for nombre in FUENTES}
-    return {
+def colecciones(directorio, descargar, con_messirve=True):
+    rutas = {nombre: obtener(directorio, nombre, descargar) for nombre in FUENTES
+             if con_messirve or not nombre.startswith("messirve")}
+    elegidas = {
         "SciFact, inglés": scifact(rutas["scifact.tar.gz"]),
         "SQuAD, inglés": preguntas(rutas["squad-dev.json"], rutas["squad-train.json"]),
         "XQuAD, español": preguntas(rutas["xquad-es.json"]),
         "XQuAD, inglés": preguntas(rutas["xquad-en.json"]),
     }
+    if con_messirve:
+        elegidas["MessIRve, español"] = messirve(*(rutas[f"messirve-{p}.parquet"] for p in ("mx", "test", "train")))
+    return elegidas
 
 
 def evaluar(motor, directorio, nombre, coleccion):
@@ -166,6 +202,7 @@ def main():
     parser.add_argument("datos", type=Path, help="Directorio de las colecciones, fuera del repositorio")
     parser.add_argument("salida", type=Path, help="Archivo Markdown con los agregados")
     parser.add_argument("--descargar", action="store_true")
+    parser.add_argument("--sin-messirve", action="store_true", help="Omite la colección que requiere pyarrow")
     args = parser.parse_args()
     tablas = [["# TF-IDF y BM25 · resultados", "", "## Índices", "",
                "| Colección | Documentos | Consultas | Términos | Entradas | Construcción ms | MiB |",
@@ -176,7 +213,7 @@ def main():
     try:
         datos = externo(args.datos)
         datos.mkdir(parents=True, exist_ok=True)
-        for nombre, coleccion in colecciones(datos, args.descargar).items():
+        for nombre, coleccion in colecciones(datos, args.descargar, not args.sin_messirve).items():
             filas, r = evaluar(args.motor, datos, nombre, coleccion)
             tablas[0].append(f"| {nombre} | {r.total} | {len(coleccion.consultas)} | {r.terminos} | {r.entradas} "
                              f"| {r.construccion_ns / 1e6:.1f} | {r.bytes_indice / 2**20:.1f} |")

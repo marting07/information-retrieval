@@ -476,4 +476,6 @@ class Permutantes(unittest.TestCase):
             for r, textos in zip(parrafos, (["x", "y"], ["y", "z"]), strict=True):
                 r.write_text(json.dumps({"data": [{"paragraphs": [
                     {"context": t, "qas": [{"question": f"¿{t}?"}]} for t in textos]}]}), encoding="utf-8")
+            self.assertEqual(documentos.parrafos([("q", "a"), ("q", "b"), ("r", "b")], [("s", "c\n"), ("t", "a")]),
+                             (["a", "b", "c"], ["q", "r"], [{1, 2}, {2}]))
             self.assertEqual(documentos.preguntas(*parrafos), (["x", "y", "z"], ["¿x?", "¿y?"], [{1}, {2}]))

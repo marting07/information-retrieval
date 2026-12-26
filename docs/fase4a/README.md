@@ -59,15 +59,18 @@ Cada colección trae sus respuestas correctas. **nDCG@10** premia que aparezcan 
 
 | Colección | Documentos | Consultas | nDCG@10 TF-IDF | nDCG@10 BM25 | Recall@10 BM25 | p50 BM25 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SciFact, inglés | 5 183 | 300 | 0,631 | **0,663** | 0,788 | 0,133 |
-| SQuAD, inglés | 20 958 | 10 570 | 0,735 | **0,802** | 0,901 | 0,359 |
-| XQuAD, español | 240 | 1 190 | 0,944 | **0,949** | 0,987 | 0,019 |
-| XQuAD, inglés | 240 | 1 190 | 0,955 | **0,959** | 0,992 | 0,017 |
+| SciFact, inglés | 5 183 | 300 | 0,631 | **0,663** | 0,788 | 0,110 |
+| SQuAD, inglés | 20 958 | 10 570 | 0,735 | **0,802** | 0,901 | 0,347 |
+| XQuAD, español | 240 | 1 190 | 0,944 | **0,949** | 0,987 | 0,015 |
+| XQuAD, inglés | 240 | 1 190 | 0,955 | **0,959** | 0,992 | 0,014 |
+| MessIRve, español | 160 364 | 8 099 | 0,312 | **0,350** | 0,502 | 2,05 |
 
-- **BM25 ordena mejor en las cuatro colecciones.** En nDCG@10 la ventaja es mayor en SQuAD y casi nula en XQuAD.
+- **Las búsquedas reales son mucho más difíciles.** MessIRve usa búsquedas hechas desde México. BM25 pone la respuesta entre
+  los diez primeros en la mitad de los casos, frente a 99 % en XQuAD, donde las preguntas se escribieron viendo el párrafo.
+- **BM25 ordena mejor en las cinco colecciones.** En nDCG@10 la ventaja es mayor en SQuAD y casi nula en XQuAD.
 - **El resultado se parece al publicado.** [BEIR](https://arxiv.org/pdf/2104.08663) da 0,665 para BM25 en la misma partición de SciFact, con otro programa y otros parámetros.
 - **Español e inglés quedan cerca.** XQuAD tiene los mismos párrafos y preguntas en ambos idiomas. BM25 obtiene 0,949 y 0,959.
-- **El índice toca demasiados documentos.** Cerca de 9 de cada 10 comparten algún término con la consulta, casi siempre
+- **El índice toca demasiados documentos.** Entre 78 y 98 % comparten algún término con la consulta, casi siempre
   palabras como «the» o «de». Descartarlos sin calcular su puntaje es una mejora posible.
 
 ## Cómo se midió
@@ -77,11 +80,16 @@ Cada colección trae sus respuestas correctas. **nDCG@10** premia que aparezcan 
 | [SciFact](https://github.com/allenai/scifact) | Los resúmenes que cita una afirmación científica | CC BY 4.0 y ODC-By 1.0 |
 | [SQuAD 1.1](https://rajpurkar.github.io/SQuAD-explorer/) | El párrafo del que salió una pregunta | CC BY-SA 4.0 |
 | [XQuAD](https://github.com/google-deepmind/xquad) | Igual que SQuAD, con traducción profesional | CC BY-SA 4.0 |
+| [MessIRve](https://huggingface.co/datasets/spanish-ir/messirve) | El párrafo de Wikipedia que Google destacó para una búsqueda | CC BY-NC 4.0 |
+
+De MessIRve se usan las búsquedas de prueba de México y los párrafos de todos los países. Leerla requiere pyarrow, aquí 27.0.0.
+El resto solo necesita la biblioteca estándar y `--sin-messirve` la omite.
 
 El programa descarga las copias, comprueba tamaño y SHA-256 y las guarda fuera del repositorio. Se usa Rust 1.97.0 en release y Python 3.13.18 en
 un servidor compartido, con una repetición. Los parámetros son los habituales y no se ajustaron con estas consultas.
 
 ```sh
+python3 -m pip install pyarrow==27.0.0
 cargo build --release --locked --offline
 python3 -B -m laboratorio.documentos ./target/release/proximidad ../colecciones results/documentos.md --descargar
 ```
@@ -93,7 +101,9 @@ Las [pruebas de Rust](../../tests/documents.rs) recalculan ambos modelos documen
 
 - Las preguntas de SQuAD y XQuAD se escribieron viendo el párrafo, así que comparten más palabras con él que una búsqueda
   real. Además, solo se cuenta como correcto ese párrafo.
-- La colección en español tiene 240 párrafos. No basta para concluir sobre el español a escala.
+- En MessIRve solo se incluyen párrafos que responden alguna búsqueda, sin el título del artículo. El
+  [estudio original](https://arxiv.org/pdf/2409.05994) busca entre 14 millones de párrafos y obtiene 0,167 con BM25, así que
+  las cifras no se comparan. Cada búsqueda de México tiene un solo párrafo correcto.
 - Los tiempos solo sirven para comparar modelos dentro de esta tabla.
 
 ## Lecturas
