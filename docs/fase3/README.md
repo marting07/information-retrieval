@@ -113,7 +113,7 @@ objetivo son vocabularios reales.
 
 Sean N las líneas, P las referencias, C = min(B,N), R los candidatos que
 también son referencias y L la máxima longitud incluida la consulta.
-La tabla contiene N × P posiciones. Su construcción calcula N × P distancias
+La tabla contiene N × P posiciones de un byte, con P hasta 256. Su construcción calcula N × P distancias
 y cuesta O(NP((L+1)² + log(P+1))) en tiempo esperado, incluida la selección
 inicial por tabla de dispersión. El índice ocupa O(NP + N + P).
 
@@ -175,6 +175,9 @@ a una edición de su palabra de origen. Estas mediciones describen ese
 escenario. Para elegir parámetros en otra colección haría falta separar
 consultas de ajuste y evaluación y volver a medir.
 
+Este índice compara todas las permutaciones y con vocabularios reales es más lento que los
+exactos. El [índice invertido](../fase3b3/permutantes.md) evita ese recorrido.
+
 ## Pruebas y lecturas
 
 El [oráculo de Rust](../../tests/permutants.rs) obtiene las posiciones
@@ -183,9 +186,10 @@ presupuestos de 1 a 10 en 10 órdenes de entrada, 4 cantidades de referencias,
 7 consultas y 6 modos o límites. Las [pruebas de integración](../../tests/test_integration.py)
 verifican el CSV, los duplicados, el diccionario vacío y los datos del visor.
 
-La idea de comparar el orden de las referencias procede de Edgar Chávez,
-Karina Figueroa y Gonzalo Navarro, [Effective Proximity Retrieval by Ordering
+La idea de comparar el orden de las referencias es de la [tesis doctoral de Karina
+Figueroa](https://repositorio.uchile.cl/handle/2250/102909), dirigida por Gonzalo Navarro y Edgar Chávez.
+Los tres la publicaron en [Effective Proximity Retrieval by Ordering
 Permutations](https://pubmed.ncbi.nlm.nih.gov/18617721/). Esta implementación
-elige la suma de desplazamientos absolutos por su interpretación visual.
+usa la Rho de Spearman, como se explica arriba.
 La selección determinista de las primeras referencias y los presupuestos
 son decisiones del laboratorio.

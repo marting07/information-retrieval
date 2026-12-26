@@ -1,6 +1,6 @@
 //! Búsqueda por permutaciones. La diferencia de posiciones solo selecciona
 //! candidatos. Las distancias de salida siempre son distancias de Levenshtein.
-use super::{Candidates, Dictionary, Hit, Results, Search, distance};
+use super::{Candidates, Dictionary, Hit, Results, Search, distance, distance_within};
 use crate::trace::{Action, Step, capture};
 use std::collections::HashSet;
 use std::mem::size_of;
@@ -13,7 +13,8 @@ pub struct PermutationIndex<'a> {
     // Para cada línea, índice de su referencia o usize::MAX si no es referencia.
     slots: Vec<usize>,
     // Una fila por línea, una columna por referencia. Posiciones desde cero.
-    ranks: Vec<usize>,
+    // Un byte por posición mantiene la matriz compacta y admite hasta 256 referencias.
+    ranks: Vec<u8>,
 }
 
 #[derive(Debug)]
@@ -26,32 +27,36 @@ pub struct PermutationResults {
 #[derive(Default)]
 pub struct PermutationTrace {
     pub steps: Vec<Step>,
-    pub query_ranks: Vec<usize>,
+    pub query_ranks: Vec<u8>,
     /// Pares (identificador de línea, suma de diferencias de posición al cuadrado).
     pub scores: Vec<(usize, usize)>,
 }
 
 // El mismo montículo manual ordena referencias, candidatos y vecinos.
 // El id de referencia desempata porque se seleccionan en orden de línea.
-fn positions(distances: &[usize], out: &mut [usize]) {
+fn positions(distances: &[usize], out: &mut [u8]) {
     let mut order = Candidates::new(Search::Radius(usize::MAX));
     for (i, &distance) in distances.iter().enumerate() {
         order.offer(Hit { distance, id: i });
     }
     for (position, hit) in order.finish(0).hits.iter().enumerate() {
-        out[hit.id] = position;
+        out[hit.id] = position as u8; // A lo sumo 255, new limita P a 256.
     }
 }
 
 /// Rho de Spearman sin raíz ni normalización, que no cambian el orden.
-fn rho(a: &[usize], b: &[usize]) -> usize {
-    a.iter().zip(b).map(|(x, y)| x.abs_diff(*y).pow(2)).sum()
+fn rho(a: &[u8], b: &[u8]) -> usize {
+    let square = |(x, y): (&u8, &u8)| u32::from(u16::from(x.abs_diff(*y)).pow(2));
+    a.iter().zip(b).map(square).sum::<u32>() as usize
 }
 
 impl<'a> PermutationIndex<'a> {
     /// Usa las primeras P cadenas distintas. Cada línea conserva su propia fila.
     pub fn new(dictionary: &'a Dictionary, count: NonZeroUsize) -> Result<Self, &'static str> {
         let words = &dictionary.words;
+        if !words.is_empty() && count.get() > 256 {
+            return Err("Se admiten hasta 256 permutantes.");
+        }
         let mut seen = HashSet::new();
         let mut anchors = Vec::new();
         let mut slots = vec![usize::MAX; words.len()];
@@ -97,7 +102,7 @@ impl<'a> PermutationIndex<'a> {
         &self.anchors
     }
 
-    pub fn ranks(&self, id: usize) -> Option<&[usize]> {
+    pub fn ranks(&self, id: usize) -> Option<&[u8]> {
         let p = self.anchors.len();
         if id == 0 || id > self.slots.len() {
             return None;
@@ -110,8 +115,8 @@ impl<'a> PermutationIndex<'a> {
     }
 
     pub fn allocated_bytes(&self) -> usize {
-        (self.ranks.capacity() + self.anchors.capacity() + self.slots.capacity())
-            * size_of::<usize>()
+        self.ranks.capacity()
+            + (self.anchors.capacity() + self.slots.capacity()) * size_of::<usize>()
     }
 
     pub fn search(&self, query: &str, mode: Search, budget: NonZeroUsize) -> PermutationResults {
@@ -179,10 +184,17 @@ impl<'a> PermutationIndex<'a> {
                 reuses += 1;
                 (d, Action::CachedCandidate)
             } else {
-                (
-                    distance(&q, &self.dictionary.words[id - 1], &mut row),
-                    Action::Verify,
-                )
+                // El visor muestra la distancia exacta de cada candidato.
+                let limit = if trace.is_some() {
+                    usize::MAX
+                } else {
+                    neighbors.radius()
+                };
+                let word = &self.dictionary.words[id - 1];
+                let Some(d) = distance_within(&q, word, limit, &mut row) else {
+                    continue;
+                };
+                (d, Action::Verify)
             };
             neighbors.offer(Hit { id, distance: d });
             if let Some(t) = &mut trace {
@@ -194,5 +206,18 @@ impl<'a> PermutationIndex<'a> {
             candidates: selected.len(),
             reuses,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rho;
+
+    #[test]
+    fn rho_fits_the_largest_permutation() {
+        let up: Vec<_> = (0..=255).collect();
+        let down: Vec<_> = (0..=255).rev().collect();
+        assert_eq!(rho(&up, &down), 255 * 256 * 257 / 3);
+        assert_eq!(rho(&up, &up), 0);
     }
 }

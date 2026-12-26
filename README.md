@@ -118,6 +118,9 @@ printf 'palo\n' | python3 -B -m laboratorio.buscar --permutantes 3 3 ./target/de
 printf 'palo\n' | ./target/debug/proximidad --permutantes 3 5 knn 3 ejemplos/animales.txt
 ```
 
+La opción `--invertido M K B` evita comparar todas las permutaciones. La
+[guía de permutantes](docs/fase3b3/permutantes.md) la mide con un millón de palabras.
+
 El [informe de la fase 3](docs/fase3/informe.md) compara recall@5, número de
 distancias, latencia y memoria con distintos presupuestos.
 
@@ -145,7 +148,8 @@ bloques reanudables. También hay un [piloto de los siete tamaños](docs/fase3b2
 
 La [fase 3b.3](docs/fase3b3/README.md) repite la matriz con barrido, barrido filtrado, BKT y
 FQA. Los índices tuvieron menor mediana en las [112 combinaciones](docs/fase3b3/resultados.md).
-Con el motor actual, más rápido, casi empatan con el barrido filtrado en radio 3. Para empezar con dos bloques y consultar el avance sin medir de nuevo, ejecuta
+Con el motor actual, más rápido, casi empatan con el barrido filtrado en radio 3. Los [permutantes con índice invertido](docs/fase3b3/permutantes.md)
+son más rápidos desde radio 2, pero omiten algunos vecinos. Para empezar con dos bloques y consultar el avance sin medir de nuevo, ejecuta
 
 ```sh
 python3 -B -m laboratorio.escala ./target/release/proximidad ../corpus-3b ../escala/metodos.sqlite --limite 2

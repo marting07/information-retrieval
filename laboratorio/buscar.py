@@ -22,6 +22,9 @@ EXTRA_PERM = (
 ).split(",")
 
 
+EXTRA_INV = "build_ns,build_evaluations,index_bytes,references,visited,candidates".split(",")
+
+
 EXTRA_FQA = "build_ns,build_evaluations,index_bytes,levels,candidates".split(",")
 
 
@@ -43,6 +46,16 @@ class MedidasPermutantes:
     comparaciones: int
     candidatos: int
     reusos: int
+
+
+@dataclass(frozen=True)
+class MedidasInvertido:
+    construccion_ns: int
+    distancias_construccion: int
+    bytes_indice: int
+    referencias: int
+    recorridas: int
+    candidatos: int
 
 
 @dataclass(frozen=True)
@@ -90,14 +103,16 @@ class Respuesta:
     fqt: MedidasFQT | None = None
     permutantes: MedidasPermutantes | None = None
     fqa: MedidasFQA | None = None
+    invertido: MedidasInvertido | None = None
 
 
 def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False,
-         permutantes: bool = False, fqa: bool = False) -> list[Respuesta]:
+         permutantes: bool = False, fqa: bool = False, invertido: bool = False) -> list[Respuesta]:
     filas = csv.reader(io.StringIO(texto, newline=""), strict=True)
-    if sum((bkt, fqt, permutantes, fqa)) > 1:
+    if sum((bkt, fqt, permutantes, fqa, invertido)) > 1:
         raise ValueError("Elige un único índice")
-    cabecera = CABECERA + (EXTRA_BKT if bkt else EXTRA_FQT if fqt else EXTRA_PERM if permutantes else EXTRA_FQA if fqa else [])
+    cabecera = CABECERA + (EXTRA_BKT if bkt else EXTRA_FQT if fqt else EXTRA_PERM if permutantes
+                             else EXTRA_FQA if fqa else EXTRA_INV if invertido else [])
     if next(filas, None) != cabecera:
         raise ValueError("Cabecera de búsqueda inesperada")
     lotes: list[list[Vecino]] = []
@@ -122,8 +137,11 @@ def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False,
         arreglo = MedidasFQA(*map(int, extra)) if fqa else None
         if arreglo and arreglo.niveles + arreglo.candidatos != int(conteo):
             raise ValueError("Conteo de distancias del FQA inconsistente")
+        listas = MedidasInvertido(*map(int, extra)) if invertido else None
+        if listas and listas.referencias + listas.candidatos != int(conteo):
+            raise ValueError("Conteo de distancias del índice invertido inconsistente")
         consulta, rango = int(q), int(pos)
-        valores = int(tiempo), int(conteo), int(carga), indice, fijo, perm, arreglo
+        valores = int(tiempo), int(conteo), int(carga), indice, fijo, perm, arreglo, listas
         if consulta == len(lotes) + 1:
             lotes.append([])
             medidas.append(valores)
@@ -142,20 +160,26 @@ def leer(texto: str, cantidad: int, *, bkt: bool = False, fqt: bool = False,
 def buscar(motor: Path, diccionario: Path, modo: str, valor: int,
            consultas: list[str], *, bkt: bool = False, fqt: int | None = None,
            fhfqt: int | None = None, permutantes: tuple[int, int] | None = None,
-           filtrado: bool = False, fqa: int | None = None) -> list[Respuesta]:
+           filtrado: bool = False, fqa: int | None = None,
+           invertido: tuple[int, int, int] | None = None) -> list[Respuesta]:
     if modo not in ("radio", "knn") or valor < 0 or (modo == "knn" and valor == 0):
         raise ValueError("Se requiere radio ≥ 0 o k ≥ 1")
     if any("\n" in q or q.endswith("\r") for q in consultas):
         raise ValueError("Cada consulta debe ocupar una línea")
     entrada = "".join(q + "\n" for q in consultas).encode("utf-8")
     opciones = ["--bkt"] if bkt else ["--filtrado"] if filtrado else []
-    if sum((filtrado, bkt, fqt is not None, fhfqt is not None, fqa is not None, permutantes is not None)) > 1:
+    if sum((filtrado, bkt, fqt is not None, fhfqt is not None, fqa is not None,
+            permutantes is not None, invertido is not None)) > 1:
         raise ValueError("Elige un único índice")
     if permutantes is not None:
         p, b = permutantes
         if p <= 0 or b <= 0:
             raise ValueError("Se requieren cantidades positivas de permutantes y candidatos")
         opciones = ["--permutantes", str(p), str(b)]
+    elif invertido is not None:
+        if min(invertido) <= 0:
+            raise ValueError("El índice invertido requiere tres enteros positivos")
+        opciones = ["--invertido", *map(str, invertido)]
     elif fqa is not None:
         if fqa < 0:
             raise ValueError("El FQA requiere altura no negativa")
@@ -173,7 +197,8 @@ def buscar(motor: Path, diccionario: Path, modo: str, valor: int,
         input=entrada, capture_output=True, check=True,
     )
     return leer(proceso.stdout.decode("utf-8"), len(consultas), bkt=bkt,
-                fqt=fqt is not None or fhfqt is not None, permutantes=permutantes is not None, fqa=fqa is not None)
+                fqt=fqt is not None or fhfqt is not None, permutantes=permutantes is not None,
+                fqa=fqa is not None, invertido=invertido is not None)
 
 
 def main() -> None:
@@ -188,6 +213,8 @@ def main() -> None:
     metodos.add_argument("--fqa", type=int, metavar="ALTURA", help="Pivotes del arreglo de consultas fijas")
     metodos.add_argument("--permutantes", type=int, nargs=2, metavar=("P", "B"),
                          help="Búsqueda aproximada con P referencias y hasta B candidatos")
+    metodos.add_argument("--invertido", type=int, nargs=3, metavar=("M", "K", "B"),
+                         help="Búsqueda aproximada por las K referencias más cercanas de M y hasta B candidatos")
     metodos.add_argument("--filtrado", action="store_true",
                          help="Barrido que descarta por longitud antes de medir")
     metodos.add_argument("--bkt", action="store_true", help="Construir un árbol BK por lote")
@@ -202,7 +229,8 @@ def main() -> None:
             ]
         resultados = buscar(args.motor, args.diccionario, args.modo, args.valor,
                             consultas, filtrado=args.filtrado, bkt=args.bkt, fqt=args.fqt, fhfqt=args.fhfqt, fqa=args.fqa,
-                            permutantes=tuple(args.permutantes) if args.permutantes else None)
+                            permutantes=tuple(args.permutantes) if args.permutantes else None,
+                            invertido=tuple(args.invertido) if args.invertido else None)
     except (ValueError, EOFError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
     for i, respuesta in enumerate(resultados, 1):

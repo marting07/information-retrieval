@@ -4,7 +4,8 @@ from pathlib import Path
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import distancias
+from laboratorio import distancias, permutantes_escala
+from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
 MOTOR = Path(__file__).resolve().parents[1] / "target/debug/proximidad"
@@ -76,7 +77,7 @@ class Busqueda(unittest.TestCase):
                     medir(MOTOR, self.path, tarea, ([], ["casa", "cosa"]), plan, turno)
 
     def test_radio_y_vecinos_con_empate(self):
-        from laboratorio.buscar import Vecino
+        from laboratorio.buscar import Vecino, buscar
 
         esperados = (Vecino(1, "casa", 0), Vecino(2, "casas", 1), Vecino(3, "cosa", 1))
         resultados = self.buscar("radio", 1, ["casa", "", "casa"])
@@ -383,3 +384,39 @@ class Permutantes(unittest.TestCase):
             self.assertAlmostEqual(porcentaje, 100 * quedan / len(directas))
         self.assertEqual(sum(g["consultas"] for g in r["largos"].values()), len(consultas))
 
+    def test_calidad_de_permutantes_contra_barrido(self):
+        exacta = (Vecino(1, "casa", 0), Vecino(2, "cosa", 1))
+        otra = (Vecino(1, "casa", 0), Vecino(3, "masa", 1))
+        lejana = (Vecino(1, "casa", 0), Vecino(4, "perro", 5))
+        self.assertEqual(permutantes_escala.recall(exacta, otra), 0.5)
+        self.assertEqual(permutantes_escala.igual_de_cerca(exacta, otra), 1)
+        self.assertEqual(permutantes_escala.igual_de_cerca(exacta, lejana), 0.5)
+        self.assertIsNone(permutantes_escala.igual_de_cerca((), otra))
+        palabras = [a + b + c for a in ("p", "ma", "ni") for b in "aeiou" for c in ("", "s", "tos")]
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "palabras.txt"
+            ruta.write_text("\n".join(palabras) + "\n", encoding="utf-8", newline="\n")
+            filas = permutantes_escala.comparar(MOTOR, ruta, "radio", 1, ["pa"], ["matos", "nis"],
+                                                [("uno", {"permutantes": (4, 1)}),
+                                                 ("todos", {"permutantes": (4, len(palabras))}),
+                                                 ("uno", {"invertido": (4, 2, 1)}),
+                                                 ("todos", {"invertido": (4, 2, len(palabras))})])
+        calidad = [f[1:3] for f in filas]
+        self.assertEqual(calidad[:3] + calidad[4::2], [(1, 1)] * 5)
+        self.assertLess(calidad[3][0], 1)
+        self.assertLess(calidad[5][0], 1)
+
+    def test_indice_invertido_y_parametros(self):
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "palabras.txt"
+            ruta.write_text("aa\nab\nac\nbb\naa\n", encoding="utf-8", newline="\n")
+            r, vacia = buscar(MOTOR, ruta, "radio", 1, ["ab", "zzzz"], invertido=(3, 2, 5))
+            self.assertEqual([v.id for v in r.vecinos], [2, 1, 3, 4, 5])
+            self.assertEqual((r.invertido.referencias, r.invertido.candidatos, r.evaluaciones), (3, 5, 8))
+            self.assertEqual(vacia.vecinos, ())
+            for opciones in (["0", "1", "1"], ["3", "x", "1"], ["2", "3", "1"], ["9", "1", "1"]):
+                p = subprocess.run([MOTOR, "--invertido", *opciones, "radio", "1", ruta],
+                                   input=b"ab\n", capture_output=True)
+                self.assertEqual(p.returncode, 2)
+            with self.assertRaises(ValueError):
+                buscar(MOTOR, ruta, "radio", 1, ["ab"], invertido=(3, 2, 1), bkt=True)

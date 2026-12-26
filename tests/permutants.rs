@@ -62,7 +62,7 @@ fn empty_dictionary_and_limits() {
 
 // Oráculo de prueba: la posición se obtiene contando las referencias que
 // preceden a cada una, sin usar el montículo ni las permutaciones del motor.
-fn ranks(word: &str, anchors: &[&str]) -> Vec<usize> {
+fn ranks(word: &str, anchors: &[&str]) -> Vec<u8> {
     let distances: Vec<_> = anchors
         .iter()
         .enumerate()
@@ -70,7 +70,7 @@ fn ranks(word: &str, anchors: &[&str]) -> Vec<usize> {
         .collect();
     distances
         .iter()
-        .map(|d| distances.iter().filter(|other| *other < d).count())
+        .map(|d| distances.iter().filter(|other| *other < d).count() as u8)
         .collect()
 }
 
@@ -94,7 +94,7 @@ fn all_prefixes_against_independent_order_and_scan() {
                         let score: usize = positions
                             .iter()
                             .zip(&target)
-                            .map(|(a, b)| a.abs_diff(*b).pow(2))
+                            .map(|(a, b)| usize::from(a.abs_diff(*b)).pow(2))
                             .sum();
                         (score, i + 1)
                     })
@@ -146,5 +146,17 @@ fn all_prefixes_against_independent_order_and_scan() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn byte_ranks_reach_256_references() {
+    let words: Vec<_> = ('一'..).take(257).map(String::from).collect();
+    let refs: Vec<_> = words.iter().map(String::as_str).collect();
+    let dict = Dictionary::from_text(&(refs.join("\n") + "\n"));
+    assert!(PermutationIndex::new(&dict, n(257)).is_err());
+    let index = PermutationIndex::new(&dict, n(256)).unwrap();
+    for id in [1, 128, 256, 257] {
+        assert_eq!(index.ranks(id).unwrap(), ranks(refs[id - 1], &refs[..256]));
     }
 }

@@ -116,7 +116,8 @@ Con radio 3 y palabras de igual longitud bastan tres celdas por fila. Para **cas
 | s | | | 2 | 1 | 2 |
 | a | | | | 2 | **1** |
 
-La usan el barrido filtrado, el [BKT](../fase2a/README.md) y el [FQA](../fase2d/README.md).
+La usan el barrido filtrado, el [BKT](../fase2a/README.md), el [FQA](../fase2d/README.md) y la
+verificación de candidatos de los [permutantes](../fase3/README.md).
 El barrido completo sigue calculando la tabla entera, porque sirve de control. Una
 distancia abandonada cuenta como una evaluación, así que los conteos no cambian.
 
