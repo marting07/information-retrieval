@@ -66,7 +66,8 @@ Cada colección trae sus respuestas correctas. **nDCG@10** premia que aparezcan 
 | MessIRve, español | 160 364 | 8 099 | 0,312 | **0,350** | 0,502 | 2,05 |
 
 - **Las búsquedas reales son mucho más difíciles.** MessIRve usa búsquedas hechas desde México. BM25 pone la respuesta entre
-  los diez primeros en la mitad de los casos, frente a 99 % en XQuAD, donde las preguntas se escribieron viendo el párrafo.
+  los diez primeros en la mitad de los casos, frente a 99 % en XQuAD. Allí solo hay
+  240 párrafos y las preguntas se escribieron viéndolos.
 - **BM25 ordena mejor en las cinco colecciones.** En nDCG@10 la ventaja es mayor en SQuAD y casi nula en XQuAD.
 - **El resultado se parece al publicado.** [BEIR](https://arxiv.org/pdf/2104.08663) da 0,665 para BM25 en la misma partición de SciFact, con otro programa y otros parámetros.
 - **Español e inglés quedan cerca.** XQuAD tiene los mismos párrafos y preguntas en ambos idiomas. BM25 obtiene 0,949 y 0,959.
