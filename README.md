@@ -192,6 +192,15 @@ de la secuencia y el Jaccard mínimo.
 ./target/debug/proximidad copias 3 0.2 ejemplos/copias.txt
 ```
 
+## Fase 5 · kd-tree
+
+La [fase 5](docs/fase5/README.md) reduce cada documento a pocas coordenadas y busca sus vecinos con un kd-tree. Muestra desde
+qué dimensión deja de ayudar.
+
+```sh
+printf '1\n' | ./target/debug/proximidad vectores kdtree dispersion 2 3 ejemplos/documentos.txt
+```
+
 ## Verificación local
 
 ```sh

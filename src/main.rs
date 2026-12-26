@@ -2,8 +2,8 @@
 #![forbid(unsafe_code)]
 
 use proximidad::{
-    BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, Model,
-    PermutationIndex, Search, ShingleIndex, SimilarDocuments,
+    BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, KdTree, Model,
+    PermutationIndex, Projection, Search, ShingleIndex, SimilarDocuments,
 };
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -316,6 +316,60 @@ fn copies(
     output.flush()
 }
 
+fn vectors(
+    mut output: impl Write,
+    tree: bool,
+    projection: Projection,
+    dims: NonZeroUsize,
+    k: NonZeroUsize,
+    path: &str,
+) -> io::Result<()> {
+    let index = DocumentIndex::from_text(&std::fs::read_to_string(path)?);
+    let vectors = SimilarDocuments::new(&index).project(projection, dims);
+    let start = Instant::now();
+    let tree = tree.then(|| KdTree::new(&vectors));
+    let build = format!(
+        "{},{},{},{},{}",
+        start.elapsed().as_nanos(),
+        vectors.allocated_bytes() + tree.as_ref().map_or(0, KdTree::allocated_bytes),
+        index.len(),
+        vectors.len(),
+        tree.as_ref().map_or(0, KdTree::node_count)
+    );
+    writeln!(
+        output,
+        "query_id,rank,doc_id,distance,elapsed_ns,evaluations,build_ns,index_bytes,documents,vectors,nodes"
+    )?;
+    for (i, line) in io::stdin().lock().lines().enumerate() {
+        let id = line?
+            .parse()
+            .ok()
+            .filter(|id| (1..=index.len()).contains(id));
+        let id = id.ok_or_else(|| {
+            let message = format!("Se requiere un documento entre 1 y {}.", index.len());
+            io::Error::new(io::ErrorKind::InvalidInput, message)
+        })?;
+        let start = Instant::now();
+        let found = match &tree {
+            Some(tree) => tree.search(id, k),
+            None => vectors.scan(id, k),
+        };
+        let tail = format!(
+            "{},{},{build}",
+            start.elapsed().as_nanos(),
+            found.evaluations
+        );
+        if found.hits.is_empty() {
+            writeln!(output, "{},0,,,{tail}", i + 1)?;
+        }
+        for (rank, hit) in found.hits.iter().enumerate() {
+            let (id, distance) = (hit.id, hit.distance);
+            writeln!(output, "{},{},{id},{distance},{tail}", i + 1, rank + 1)?;
+        }
+    }
+    output.flush()
+}
+
 fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -393,6 +447,29 @@ fn main() -> ExitCode {
             }
             copies(&mut output, width, threshold, path)
         }
+        [cmd, how, projection, dims, k, path]
+            if cmd == "vectores" && matches!(method, Method::Scan) =>
+        {
+            let tree = match how.as_str() {
+                "barrido" => Some(false),
+                "kdtree" => Some(true),
+                _ => None,
+            };
+            let projection = match projection.as_str() {
+                "terminos" => Some(Projection::Terms),
+                "dispersion" => Some(Projection::Hashing),
+                _ => None,
+            };
+            let (Some(tree), Some(projection), Ok(dims), Ok(k)) =
+                (tree, projection, dims.parse(), k.parse())
+            else {
+                eprintln!(
+                    "Se requiere barrido o kdtree, terminos o dispersion, y D y K enteros ≥ 1."
+                );
+                return ExitCode::from(2);
+            };
+            vectors(&mut output, tree, projection, dims, k, path)
+        }
         [cmd, k, path] if cmd == "parecidos" && matches!(method, Method::Scan) => {
             let Ok(k) = k.parse() else {
                 eprintln!("Se requiere un k entero ≥ 1.");
@@ -414,7 +491,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad vectores (barrido | kdtree) (terminos | dispersion) D K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }

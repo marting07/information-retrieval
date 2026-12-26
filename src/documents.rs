@@ -1,5 +1,6 @@
 //! Índice invertido de documentos. Cada término guarda la lista de documentos
 //! que lo contienen y cuántas veces. Una consulta solo recorre sus términos.
+use crate::Vectors;
 use std::collections::HashMap;
 use std::mem::size_of;
 use std::num::NonZeroUsize;
@@ -13,6 +14,15 @@ pub enum Model {
     /// Coseno entre vectores con peso (1 + ln tf) · ln(N / df).
     TfIdf,
     Bm25,
+}
+
+/// Cómo reducir un vector TF-IDF a pocas coordenadas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Projection {
+    /// Conserva los términos con mayor peso total y descarta los demás.
+    Terms,
+    /// Suma o resta cada término a una coordenada elegida por dispersión.
+    Hashing,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -88,6 +98,16 @@ fn count(text: &str) -> Vec<(String, u32)> {
         }
     }
     counts
+}
+
+/// FNV-1a con una mezcla final, para que todos los bits dependan del término completo.
+fn hash(term: &str) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for byte in term.bytes() {
+        h = (h ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+    }
+    h = (h ^ (h >> 33)).wrapping_mul(0xff51_afd7_ed55_8ccd);
+    h ^ (h >> 33)
 }
 
 fn log_frequency(tf: u32) -> f64 {
@@ -284,6 +304,60 @@ impl<'a> SimilarDocuments<'a> {
         let own = &self.terms[self.starts[doc]..self.starts[doc + 1]];
         let terms = own.iter().map(|&(t, tf)| (t as usize, tf));
         Some(self.index.rank(terms, Model::TfIdf, k, Some(doc)))
+    }
+
+    /// Un vector unitario por documento con `dims` coordenadas. Se normaliza después de proyectar.
+    pub fn project(&self, projection: Projection, dims: NonZeroUsize) -> Vectors {
+        let index = self.index;
+        let dims = dims.get();
+        let idf = |t: usize| {
+            let df = index.starts[t + 1] - index.starts[t];
+            (index.len() as f64 / df as f64).ln()
+        };
+        // Coordenada y signo de cada término, si se usa.
+        let mut places = vec![None; index.terms.len()];
+        match projection {
+            Projection::Terms => {
+                let mut totals: Vec<_> = index
+                    .terms
+                    .iter()
+                    .map(|(term, &t)| {
+                        let list = &index.postings[index.starts[t]..index.starts[t + 1]];
+                        let share = |&(doc, tf): &(u32, u32)| {
+                            let weight = log_frequency(tf) * idf(t);
+                            // Con idf 0 la norma también puede ser 0.
+                            if weight > 0.0 {
+                                (weight / index.norms[doc as usize]).powi(2)
+                            } else {
+                                0.0
+                            }
+                        };
+                        (list.iter().map(share).sum::<f64>(), term, t)
+                    })
+                    .collect();
+                totals.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+                for (place, &(_, _, t)) in totals.iter().take(dims).enumerate() {
+                    places[t] = Some((place, 1.0));
+                }
+            }
+            Projection::Hashing => {
+                for (term, &t) in &index.terms {
+                    let hash = hash(term);
+                    let sign = if hash >> 63 == 0 { 1.0 } else { -1.0 };
+                    let place = (hash & u64::from(u32::MAX)) % dims as u64;
+                    places[t] = Some((place as usize, sign));
+                }
+            }
+        }
+        let mut rows = vec![0.0; index.len() * dims];
+        for (doc, row) in rows.chunks_exact_mut(dims).enumerate() {
+            for &(t, tf) in &self.terms[self.starts[doc]..self.starts[doc + 1]] {
+                if let Some((place, sign)) = places[t as usize] {
+                    row[place] += (sign * log_frequency(tf) * idf(t as usize)) as f32;
+                }
+            }
+        }
+        Vectors::new(NonZeroUsize::new(dims).expect("dims es positivo"), rows)
     }
 
     /// Capacidad de los vectores, sin contar el índice invertido.
