@@ -1,0 +1,5 @@
+Los espacios métricos permiten buscar palabras por distancia.
+Un índice invertido permite buscar documentos por términos.
+Espacios, espacios y más espacios en una página vacía.
+La distancia entre espacios métricos cumple la desigualdad triangular.
+El café de la mañana y el pan de la tarde.
