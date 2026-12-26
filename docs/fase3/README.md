@@ -70,8 +70,9 @@ para cada consulta
     medir Levenshtein a las P referencias y conservar las distancias
     calcular sus posiciones con el mismo desempate
     recorrer todas las filas y calcular S
-    conservar las B mejores parejas (S, línea) en un montículo máximo
-    recorrer estas parejas de menor a mayor
+    contar los puntajes en un histograma y localizar el corte de las B mejores
+    tomar todas las líneas bajo el corte y, dentro de él, las menores por (S, línea)
+    recorrer las líneas elegidas
         reutilizar la distancia si la línea es referencia o calcularla
         aplicar el radio o actualizar el montículo de k vecinos
     devolver las líneas por (Levenshtein, línea)
@@ -119,7 +120,7 @@ inicial por tabla de dispersión. El índice ocupa O(NP + N + P).
 
 Cada consulta calcula P + C − R distancias reales. Aun con un presupuesto
 pequeño recorre las N filas. El tiempo es O((P+C−R)(L+1)² + P log(P+1)
-+ NP + N log(C+1)). El espacio auxiliar es O(P+C+L) sin trazas. Para
++ NP + N + E log(C+1)), con E las líneas que caen en la cubeta del corte. El espacio auxiliar es O(P+N+L) sin trazas. Para
 ejemplos pequeños el visor conserva también los estados intermedios.
 
 El recall@k divide el número de identificadores correctos entre el tamaño
