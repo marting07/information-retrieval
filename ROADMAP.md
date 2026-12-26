@@ -23,7 +23,7 @@ El árbol ya se compacta y la [fase 3b.3](docs/fase3b3/README.md) repitió la ma
 La [fase 4c](docs/fase4c/README.md) detecta copias y ediciones. La
 [fase 5](docs/fase5/README.md) mide hasta dónde sirve un kd-tree
 y la [fase 6](docs/fase6/README.md) compara MinHash y LSH con la búsqueda exacta de copias.
-La [fase 7](docs/fase7/README.md) busca con grafos k-NN y HSP. Falta el grafo NSW.
+La [fase 7](docs/fase7/README.md) busca con grafos k-NN, HSP y [NSW](docs/fase7/nsw.md).
 
 ## Palabras
 
@@ -72,7 +72,7 @@ más rápida? Mediremos por idioma, sin mezclar resultados de distintos tamaños
 | [5](docs/fase5/README.md) | Construir un kd-tree para distintas dimensiones. | Normalizar tras elegir coordenadas. Comparar con la búsqueda euclídea exhaustiva sobre los mismos vectores y medir la poda. |
 | [6](docs/fase6/README.md) | Generar pares candidatos con MinHash y LSH por bandas. | Verificar con Jaccard exacto y medir pares recuperados frente a todas las parejas sobre el mismo umbral. |
 | [7a](docs/fase7/README.md) | Comparar grafos k-NN y HSP. | Separar el costo de construcción de la calidad de búsqueda. Variar el presupuesto de nodos visitados. |
-| 7b | Construir un grafo NSW: insertar los documentos uno por uno y enlazar cada uno con los vecinos que encuentra una búsqueda en el grafo ya construido. | Compararlo con k-NN y HSP en las mismas consultas y presupuestos. Medir la construcción y variar los enlaces y el orden de inserción. |
+| [7b](docs/fase7/nsw.md) | Construir un grafo NSW: insertar los documentos uno por uno y enlazar cada uno con los vecinos que encuentra una búsqueda en el grafo ya construido. | Compararlo con k-NN y HSP en las mismas consultas y presupuestos. Medir la construcción y variar los enlaces y el orden de inserción. |
 
 Lecturas para las fases 4 a 7:
 

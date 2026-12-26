@@ -1,4 +1,4 @@
-use proximidad::{DocumentIndex, Model, Neighborhoods, SimilarDocuments};
+use proximidad::{DocumentIndex, Model, Neighborhoods, SimilarDocuments, VectorSpace};
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
@@ -34,8 +34,12 @@ fn corpus() -> String {
 fn an_unlimited_budget_gives_the_exact_answer() {
     let text = corpus();
     let index = DocumentIndex::from_text(&text);
-    let space = Neighborhoods::new(&SimilarDocuments::new(&index), n(20));
-    for graph in [space.half_space(), space.nearest(n(3))] {
+    let similar = SimilarDocuments::new(&index);
+    let vectors = VectorSpace::new(&similar);
+    let space = Neighborhoods::new(&vectors, &similar, n(20));
+    let order: Vec<u32> = (0..index.len() as u32).rev().collect();
+    let small_world = vectors.small_world(&order, n(3), n(9));
+    for graph in [space.half_space(), space.nearest(n(3)), small_world] {
         for query in ["p1 p45 p46", "p50 p50 p51 p2", "unico", "nada", ""] {
             let exact = index.search(query, Model::TfIdf, n(10)).hits;
             let found = graph.search(query, n(10), n(10_000));
@@ -54,7 +58,9 @@ fn an_unlimited_budget_gives_the_exact_answer() {
 fn few_visits_find_the_neighbors() {
     let text = corpus();
     let index = DocumentIndex::from_text(&text);
-    let space = Neighborhoods::new(&SimilarDocuments::new(&index), n(20));
+    let similar = SimilarDocuments::new(&index);
+    let vectors = VectorSpace::new(&similar);
+    let space = Neighborhoods::new(&vectors, &similar, n(20));
     let graph = space.half_space();
     let mut found = 0;
     for query in text.lines().take(150) {
@@ -70,7 +76,8 @@ fn links_follow_the_definition_in_both_directions() {
     let text = corpus();
     let index = DocumentIndex::from_text(&text);
     let similar = SimilarDocuments::new(&index);
-    let space = Neighborhoods::new(&similar, n(20));
+    let vectors = VectorSpace::new(&similar);
+    let space = Neighborhoods::new(&vectors, &similar, n(20));
     let near = |id| similar.search(id, n(20)).unwrap().hits;
     let cosine = |a, b| {
         let all = similar.search(a, n(1000)).unwrap().hits;
@@ -117,7 +124,49 @@ fn links_follow_the_definition_in_both_directions() {
 #[test]
 fn an_empty_collection_has_no_answers() {
     let index = DocumentIndex::from_text("");
-    let space = Neighborhoods::new(&SimilarDocuments::new(&index), n(4));
-    let found = space.half_space().search("a", n(3), n(5));
-    assert!(found.hits.is_empty() && found.evaluations == 0);
+    let similar = SimilarDocuments::new(&index);
+    let vectors = VectorSpace::new(&similar);
+    let space = Neighborhoods::new(&vectors, &similar, n(4));
+    for graph in [space.half_space(), vectors.small_world(&[], n(2), n(5))] {
+        let found = graph.search("a", n(3), n(5));
+        assert!(found.hits.is_empty() && found.evaluations == 0);
+    }
+}
+
+#[test]
+fn small_world_links_each_document_with_the_best_inserted_before() {
+    let text = corpus();
+    let index = DocumentIndex::from_text(&text);
+    let similar = SimilarDocuments::new(&index);
+    let vectors = VectorSpace::new(&similar);
+    // Un orden que mezcla los temas. 61 no divide al total.
+    let total = index.len();
+    let order: Vec<u32> = (0..total).map(|i| (i * 61 % total) as u32).collect();
+    // Sin límite de visitas, los enlaces son los mejores entre los ya insertados.
+    let graph = vectors.small_world(&order, n(4), n(total));
+    let mut expected = vec![BTreeSet::new(); total + 1];
+    for (count, &doc) in order.iter().enumerate() {
+        let id = doc as usize + 1;
+        let before = &order[..count];
+        let hits = similar.search(id, n(total)).unwrap().hits;
+        let best = hits.iter().filter(|h| before.contains(&(h.id as u32 - 1)));
+        for hit in best.take(4) {
+            expected[id].insert(hit.id);
+            expected[hit.id].insert(id);
+        }
+    }
+    for (id, links) in expected.iter().enumerate().skip(1) {
+        assert_eq!(
+            graph.links(id).unwrap(),
+            Vec::from_iter(links.clone()),
+            "{id}"
+        );
+    }
+    // Con pocas visitas al construir y al buscar, casi siempre se llega al propio documento.
+    let graph = vectors.small_world(&order, n(8), n(60));
+    let found = text.lines().take(150).filter(|query| {
+        let best = graph.search(query, n(1), n(75)).hits[0];
+        (best.score - 1.0).abs() < 1e-5
+    });
+    assert!(found.count() >= 140);
 }

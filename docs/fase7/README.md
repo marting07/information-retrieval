@@ -6,7 +6,7 @@ búsqueda exacta. A cambio, construirlo tarda más de un minuto con cuatro hilos
 
 [Motor](../../src/graph.rs) · [Pruebas](../../tests/graph.rs) · [Medición](../../laboratorio/grafos.py) · [Resultados](resultados.md)
 
-Esta página compara k-NN y HSP. El grafo NSW es la siguiente entrega de la fase.
+Esta página compara k-NN y HSP. El [grafo NSW](nsw.md) se construye sin calcular antes los vecinos exactos.
 
 ## Dos formas de elegir los enlaces
 
@@ -76,6 +76,7 @@ python3 -B -m laboratorio.grafos ./target/release/proximidad ../colecciones resu
 ## Límites
 
 - Las consultas son párrafos completos. Una búsqueda de pocas palabras no se parece a casi ningún documento y el grafo no tendría hacia dónde avanzar. No se midió.
+- Los tiempos cambian entre corridas en el servidor compartido, hasta 45 % en la misma búsqueda. El recall por visitas no cambia.
 - 300 consultas y una sola elección de las entradas. No se probaron más de 64 candidatos para HSP.
 - La búsqueda exacta también se puede acelerar, por ejemplo empezando por los términos más raros. Esa comparación está pendiente.
 
@@ -83,4 +84,4 @@ python3 -B -m laboratorio.grafos ./target/release/proximidad ../colecciones resu
 
 - Chávez, Dobrev, Kranakis, Opatrny, Stacho, Tejeda y Urrutia, [Half-Space Proximal](https://www.matem.unam.mx/~urrutia/online_papers/opidis05.pdf), donde se define la prueba.
 - Talamantes y Chávez, [Instance-based learning using the Half-Space Proximal Graph](https://arxiv.org/abs/2102.02755).
-- Malkov, Ponomarenko, Logvinov y Krylov, [grafos navegables de mundo pequeño](https://doi.org/10.1016/j.is.2013.10.006), para la siguiente entrega.
+- Malkov, Ponomarenko, Logvinov y Krylov, [grafos navegables de mundo pequeño](https://doi.org/10.1016/j.is.2013.10.006).

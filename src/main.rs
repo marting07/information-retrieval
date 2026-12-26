@@ -2,8 +2,9 @@
 #![forbid(unsafe_code)]
 
 use proximidad::{
-    BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, KdTree, MinHashIndex,
-    Model, Neighborhoods, PermutationIndex, Projection, Search, ShingleIndex, SimilarDocuments,
+    BkTree, Dictionary, DocumentIndex, FqArray, FqTree, Graph, InvertedPermutations, KdTree,
+    MinHashIndex, Model, Neighborhoods, PermutationIndex, Projection, Search, ShingleIndex,
+    SimilarDocuments, VectorSpace,
 };
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -351,36 +352,30 @@ fn minhash(
     output.flush()
 }
 
-/// Construye una vez los grafos y repite las consultas con cada presupuesto.
+/// Construye grafos sobre los mismos vectores y repite las consultas con cada presupuesto.
 fn graphs(
     mut output: impl Write,
-    candidates: NonZeroUsize,
+    plan: &GraphPlan,
     degrees: &[NonZeroUsize],
     k: NonZeroUsize,
     budgets: &[NonZeroUsize],
     path: &str,
 ) -> io::Result<()> {
     let index = DocumentIndex::from_text(&std::fs::read_to_string(path)?);
-    let start = Instant::now();
-    let space = Neighborhoods::new(&SimilarDocuments::new(&index), candidates);
-    let shared = format!("{},{}", start.elapsed().as_nanos(), index.len());
+    let similar = SimilarDocuments::new(&index);
     let queries = io::stdin().lock().lines().collect::<Result<Vec<_>, _>>()?;
+    let start = Instant::now();
+    let space = VectorSpace::new(&similar);
     writeln!(
         output,
         "graph,budget,query_id,rank,doc_id,score,elapsed_ns,evaluations,graph_ns,links,index_bytes,neighbors_ns,documents"
     )?;
-    let kinds = std::iter::once(None).chain(degrees.iter().map(Some));
-    for degree in kinds {
-        let start = Instant::now();
-        let (name, graph) = match degree {
-            None => ("hsp".to_string(), space.half_space()),
-            Some(degree) => (format!("knn-{degree}"), space.nearest(*degree)),
-        };
+    let mut measure = |name: String, neighbors: u128, (graph, elapsed): (Graph, u128)| {
         let fixed = format!(
-            "{},{},{},{shared}",
-            start.elapsed().as_nanos(),
+            "{elapsed},{},{},{neighbors},{}",
             graph.link_count(),
-            space.allocated_bytes() + graph.allocated_bytes()
+            space.allocated_bytes() + graph.allocated_bytes(),
+            index.len()
         );
         for budget in budgets {
             for (i, query) in queries.iter().enumerate() {
@@ -403,8 +398,63 @@ fn graphs(
                 }
             }
         }
+        output.flush()
+    };
+    match plan {
+        GraphPlan::Neighbors(candidates) => {
+            let near = Neighborhoods::new(&space, &similar, *candidates);
+            let elapsed = start.elapsed().as_nanos();
+            measure("hsp".to_string(), elapsed, timed(|| near.half_space()))?;
+            for degree in degrees {
+                measure(
+                    format!("knn-{degree}"),
+                    elapsed,
+                    timed(|| near.nearest(*degree)),
+                )?;
+            }
+        }
+        GraphPlan::SmallWorld { visits, shuffled } => {
+            let mut order: Vec<u32> = (0..index.len() as u32).collect();
+            if *shuffled {
+                shuffle(&mut order);
+            }
+            for degree in degrees {
+                for visits in visits {
+                    let graph = timed(|| space.small_world(&order, *degree, *visits));
+                    measure(format!("nsw-{degree}-{visits}"), 0, graph)?;
+                }
+            }
+        }
     }
-    output.flush()
+    Ok(())
+}
+
+/// Resultado de una tarea y su duración en nanosegundos.
+fn timed<T>(task: impl FnOnce() -> T) -> (T, u128) {
+    let start = Instant::now();
+    let result = task();
+    (result, start.elapsed().as_nanos())
+}
+
+enum GraphPlan {
+    /// HSP y k-NN entre los candidatos más parecidos de cada documento.
+    Neighbors(NonZeroUsize),
+    /// NSW con cada número de visitas por inserción.
+    SmallWorld {
+        visits: Vec<NonZeroUsize>,
+        shuffled: bool,
+    },
+}
+
+/// Mezcla de Fisher y Yates con una semilla fija, para poder repetir la construcción.
+fn shuffle(order: &mut [u32]) {
+    let mut state = 1729u64;
+    for i in (1..order.len()).rev() {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        order.swap(i, (state % (i as u64 + 1)) as usize);
+    }
 }
 
 /// Enteros positivos separados por comas.
@@ -575,7 +625,31 @@ fn main() -> ExitCode {
                 );
                 return ExitCode::from(2);
             };
-            graphs(&mut output, candidates, &degrees, k, &budgets, path)
+            let plan = GraphPlan::Neighbors(candidates);
+            graphs(&mut output, &plan, &degrees, k, &budgets, path)
+        }
+        [cmd, degrees, visits, order, k, budgets, path]
+            if cmd == "nsw" && matches!(method, Method::Scan) =>
+        {
+            let shuffled = match order.as_str() {
+                "orden" => Some(false),
+                "azar" => Some(true),
+                _ => None,
+            };
+            let (Some(degrees), Some(visits), Some(shuffled), Ok(k), Some(budgets)) = (
+                list(degrees),
+                list(visits),
+                shuffled,
+                k.parse(),
+                list(budgets),
+            ) else {
+                eprintln!(
+                    "Se requieren orden o azar y enteros ≥ 1. ENLACES, VISITAS y PRESUPUESTOS admiten varios separados por comas."
+                );
+                return ExitCode::from(2);
+            };
+            let plan = GraphPlan::SmallWorld { visits, shuffled };
+            graphs(&mut output, &plan, &degrees, k, &budgets, path)
         }
         [cmd, how, projection, dims, k, path]
             if cmd == "vectores" && matches!(method, Method::Scan) =>
@@ -621,7 +695,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad minhash W UMBRAL BANDAS FILAS DOCUMENTOS\n     proximidad grafos CANDIDATOS GRADOS K PRESUPUESTOS DOCUMENTOS < consultas.txt\n     proximidad vectores (barrido | kdtree) (terminos | dispersion) D K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad minhash W UMBRAL BANDAS FILAS DOCUMENTOS\n     proximidad grafos CANDIDATOS GRADOS K PRESUPUESTOS DOCUMENTOS < consultas.txt\n     proximidad nsw ENLACES VISITAS (orden | azar) K PRESUPUESTOS DOCUMENTOS < consultas.txt\n     proximidad vectores (barrido | kdtree) (terminos | dispersion) D K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }
