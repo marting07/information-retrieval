@@ -45,9 +45,46 @@ fn positions(distances: &[usize], out: &mut [u8]) {
 }
 
 /// Rho de Spearman sin raíz ni normalización, que no cambian el orden.
-fn rho(a: &[u8], b: &[u8]) -> usize {
+fn rho(a: &[u8], b: &[u8]) -> u32 {
     let square = |(x, y): (&u8, &u8)| u32::from(u16::from(x.abs_diff(*y)).pow(2));
-    a.iter().zip(b).map(square).sum::<u32>() as usize
+    a.iter().zip(b).map(square).sum()
+}
+
+/// Índices de los `budget` puntajes menores. A igual puntaje gana la línea menor.
+/// Un histograma localiza el corte y solo la cubeta del corte necesita ordenarse.
+fn select(scores: &[u32], budget: NonZeroUsize) -> Vec<usize> {
+    if budget.get() >= scores.len() {
+        return (0..scores.len()).collect();
+    }
+    let most = scores.iter().copied().max().unwrap_or(0);
+    // Como mucho una cubeta por línea, también con diccionarios pequeños.
+    let mut shift = 0;
+    while (most >> shift) as usize >= scores.len() {
+        shift += 1;
+    }
+    let mut histogram = vec![0usize; (most >> shift) as usize + 1];
+    for &score in scores {
+        histogram[(score >> shift) as usize] += 1;
+    }
+    let (mut cut, mut below) = (0, 0);
+    while below + histogram[cut] < budget.get() {
+        below += histogram[cut];
+        cut += 1;
+    }
+    let room = NonZeroUsize::new(budget.get() - below).expect("el corte deja al menos un lugar");
+    let mut chosen = Vec::with_capacity(budget.get());
+    let mut tied = Candidates::new(Search::Nearest(room));
+    for (id, &score) in scores.iter().enumerate() {
+        let bucket = (score >> shift) as usize;
+        if bucket < cut {
+            chosen.push(id);
+        } else if bucket == cut {
+            let distance = score as usize;
+            tied.offer(Hit { distance, id });
+        }
+    }
+    chosen.extend(tied.finish(0).hits.iter().map(|hit| hit.id));
+    chosen
 }
 
 impl<'a> PermutationIndex<'a> {
@@ -155,19 +192,21 @@ impl<'a> PermutationIndex<'a> {
         }
         let mut ranks = vec![0; distances.len()];
         positions(&distances, &mut ranks);
-        let mut shortlist = Candidates::new(Search::Nearest(budget));
-        for id in 1..=self.slots.len() {
-            // La suma es menor que P³. La matriz N × P con P ≤ N agota antes la memoria.
-            let score = rho(&ranks, self.ranks(id).unwrap());
-            shortlist.offer(Hit {
-                id,
-                distance: score,
-            });
-        }
-        let selected = shortlist.finish(0).hits;
+        // Hay una fila de P posiciones por línea. Sin líneas tampoco hay referencias.
+        let scores: Vec<_> = self
+            .ranks
+            .chunks_exact(ranks.len().max(1))
+            .map(|row| rho(&ranks, row))
+            .collect();
+        let mut selected = select(&scores, budget);
         if let Some(t) = &mut trace {
             t.query_ranks = ranks;
-            t.scores = selected.iter().map(|hit| (hit.id, hit.distance)).collect();
+            // La respuesta no depende del orden de verificación. El visor muestra el de puntaje.
+            selected.sort_unstable_by_key(|&i| (scores[i], i));
+            t.scores = selected
+                .iter()
+                .map(|&i| (i + 1, scores[i] as usize))
+                .collect();
             capture(
                 &mut t.steps,
                 0,
@@ -178,8 +217,8 @@ impl<'a> PermutationIndex<'a> {
             );
         }
         let mut reuses = 0;
-        for hit in &selected {
-            let id = hit.id;
+        for &i in &selected {
+            let id = i + 1;
             let (d, action) = if let Some(&d) = distances.get(self.slots[id - 1]) {
                 reuses += 1;
                 (d, Action::CachedCandidate)
@@ -211,7 +250,8 @@ impl<'a> PermutationIndex<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::rho;
+    use super::{rho, select};
+    use std::num::NonZeroUsize;
 
     #[test]
     fn rho_fits_the_largest_permutation() {
@@ -219,5 +259,21 @@ mod tests {
         let down: Vec<_> = (0..=255).rev().collect();
         assert_eq!(rho(&up, &down), 255 * 256 * 257 / 3);
         assert_eq!(rho(&up, &up), 0);
+    }
+
+    #[test]
+    fn selection_matches_a_full_sort_for_every_budget() {
+        // Puntajes repetidos, amplios (cubetas con varios valores) y constantes.
+        for (factor, modulus) in [(7, 5), (7919, 5_592_320), (104_729, 1_000), (0, 1)] {
+            let scores: Vec<u32> = (0..97).map(|i| i * factor % modulus).collect();
+            let mut order: Vec<_> = (0..scores.len()).collect();
+            order.sort_by_key(|&i| (scores[i], i));
+            for budget in 1..=scores.len() + 2 {
+                let mut chosen = select(&scores, NonZeroUsize::new(budget).unwrap());
+                chosen.sort_by_key(|&i| (scores[i], i));
+                assert_eq!(chosen, order[..budget.min(scores.len())]);
+            }
+        }
+        assert!(select(&[], NonZeroUsize::MIN).is_empty());
     }
 }

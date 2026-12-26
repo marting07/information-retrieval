@@ -72,6 +72,28 @@ baja el recall sin empeorar la respuesta.
   mediana bajó entre 2 y 8 veces, sin cambiar los resultados.
 - Los candidatos se verifican con la [distancia con límite](../fase1/README.md#distancia-con-límite), igual que en los índices exactos.
 
+- Los candidatos se eligen con un histograma de puntajes en lugar de un montículo. Se eligen las mismas líneas.
+  Con un millón de formas, 64 referencias y los dos motores en el mismo Apple M2 Pro, mediana en ms:
+
+| Consulta | B | Recall | Montículo | Histograma |
+| --- | ---: | ---: | ---: | ---: |
+| es, 5 vecinos | 1 000 | 92,4 % | 6,86 | 6,63 |
+| es, 5 vecinos | 5 000 | 97,4 % | 9,55 | 7,63 |
+| es, 5 vecinos | 50 000 | 99,4 % | 33,56 | 12,50 |
+| es, radio 2 | 1 000 | 65,7 % | 7,12 | 6,79 |
+| es, radio 2 | 5 000 | 82,8 % | 10,04 | 7,89 |
+| es, radio 2 | 50 000 | 95,9 % | 37,14 | 13,31 |
+| en, 5 vecinos | 1 000 | 89,4 % | 6,94 | 6,58 |
+| en, 5 vecinos | 5 000 | 94,8 % | 9,53 | 7,57 |
+| en, 5 vecinos | 50 000 | 98,6 % | 33,85 | 12,59 |
+| en, radio 2 | 1 000 | 64,4 % | 7,06 | 6,69 |
+| en, radio 2 | 5 000 | 81,1 % | 10,10 | 7,58 |
+| en, radio 2 | 50 000 | 94,6 % | 36,68 | 13,36 |
+
+Con ese cambio el invertido conserva la ventaja, pero menor. En el mismo equipo, español y radio 2, tarda 4,72 ms
+frente a 8,82 con 10 000 candidatos y 7,84 frente a 13,6 con 50 000. Construirlo tarda 87 segundos frente a 8.
+Son una semilla, 100 consultas y una repetición.
+
 ## Cómo se midió
 
 100 consultas por idioma de la fase 3b.2, semilla 1729 y ocho consultas de calentamiento. Los métodos exactos
@@ -92,5 +114,5 @@ La segunda orden tarda cerca de media hora, casi toda en construir índices.
 - Los tiempos son de un servidor compartido, con los dos idiomas a la vez y una repetición. Sirven para comparar entre sí
   los métodos de esta página, no con los del [equipo de referencia](README.md). El recall no depende del equipo.
 - M y K se eligieron con estas mismas consultas en un prototipo. Falta confirmarlos con otras consultas y semillas.
-- El índice completo elige los candidatos con un montículo. El ordenamiento incremental del artículo podría acelerarlo.
+- Las tablas de esta página son anteriores a la selección por histograma y muestran al índice completo más lento de lo que es ahora.
 - De la tesis se consultaron la ficha y el resumen, no el texto completo.
