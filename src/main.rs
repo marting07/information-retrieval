@@ -2,8 +2,8 @@
 #![forbid(unsafe_code)]
 
 use proximidad::{
-    BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, KdTree, Model,
-    PermutationIndex, Projection, Search, ShingleIndex, SimilarDocuments,
+    BkTree, Dictionary, DocumentIndex, FqArray, FqTree, InvertedPermutations, KdTree, MinHashIndex,
+    Model, PermutationIndex, Projection, Search, ShingleIndex, SimilarDocuments,
 };
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -316,6 +316,41 @@ fn copies(
     output.flush()
 }
 
+fn minhash(
+    mut output: impl Write,
+    width: NonZeroUsize,
+    threshold: f64,
+    bands: NonZeroUsize,
+    rows: NonZeroUsize,
+    path: &str,
+) -> io::Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    let start = Instant::now();
+    let index = MinHashIndex::from_text(&text, width, bands, rows);
+    let build = start.elapsed().as_nanos();
+    let start = Instant::now();
+    let found = index.pairs(threshold);
+    let tail = format!(
+        "{},{},{build},{},{}",
+        start.elapsed().as_nanos(),
+        found.candidates,
+        index.allocated_bytes(),
+        index.len()
+    );
+    writeln!(
+        output,
+        "first_id,second_id,jaccard,copy,elapsed_ns,candidates,build_ns,index_bytes,documents"
+    )?;
+    if found.pairs.is_empty() {
+        writeln!(output, "0,0,,,{tail}")?;
+    }
+    for p in &found.pairs {
+        let (copy, jaccard) = (u8::from(p.copy), p.jaccard);
+        writeln!(output, "{},{},{jaccard},{copy},{tail}", p.first, p.second)?;
+    }
+    output.flush()
+}
+
 fn vectors(
     mut output: impl Write,
     tree: bool,
@@ -447,6 +482,27 @@ fn main() -> ExitCode {
             }
             copies(&mut output, width, threshold, path)
         }
+        [cmd, width, threshold, bands, rows, path]
+            if cmd == "minhash" && matches!(method, Method::Scan) =>
+        {
+            let (Ok(width), Ok(threshold), Ok(bands), Ok(rows)) = (
+                width.parse(),
+                threshold.parse::<f64>(),
+                bands.parse::<NonZeroUsize>(),
+                rows.parse::<NonZeroUsize>(),
+            ) else {
+                eprintln!("Se requieren W, BANDAS y FILAS enteros ≥ 1 y un umbral entre 0 y 1.");
+                return ExitCode::from(2);
+            };
+            let size = bands.get().checked_mul(rows.get());
+            if !(threshold > 0.0 && threshold <= 1.0 && size.is_some_and(|size| size <= 4096)) {
+                eprintln!(
+                    "El umbral debe ser mayor que 0 y a lo sumo 1, y la firma a lo sumo 4096."
+                );
+                return ExitCode::from(2);
+            }
+            minhash(&mut output, width, threshold, bands, rows, path)
+        }
         [cmd, how, projection, dims, k, path]
             if cmd == "vectores" && matches!(method, Method::Scan) =>
         {
@@ -491,7 +547,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad vectores (barrido | kdtree) (terminos | dispersion) D K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
+                "Uso: proximidad [--filtrado | --bkt | --fqt CAPACIDAD | --fhfqt ALTURA | --fqa ALTURA | --permutantes P B | --invertido M K B] (radio R | knn K) DICCIONARIO < consultas.txt\n     proximidad documentos (tfidf | bm25) K DOCUMENTOS < consultas.txt\n     proximidad parecidos K DOCUMENTOS < lineas.txt\n     proximidad copias W UMBRAL DOCUMENTOS\n     proximidad minhash W UMBRAL BANDAS FILAS DOCUMENTOS\n     proximidad vectores (barrido | kdtree) (terminos | dispersion) D K DOCUMENTOS < lineas.txt\n     proximidad demo ID [ID ...]"
             );
             return ExitCode::from(2);
         }

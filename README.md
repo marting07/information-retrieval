@@ -201,6 +201,15 @@ qué dimensión deja de ayudar.
 printf '1\n' | ./target/debug/proximidad vectores kdtree dispersion 2 3 ejemplos/documentos.txt
 ```
 
+## Fase 6 · MinHash y LSH
+
+La [fase 6](docs/fase6/README.md) busca las mismas parejas que la fase 4c, pero solo verifica las que coinciden en parte de una
+firma corta. Recibe el largo de la secuencia, el Jaccard mínimo, las bandas y las filas.
+
+```sh
+./target/debug/proximidad minhash 3 0.2 16 2 ejemplos/copias.txt
+```
+
 ## Verificación local
 
 ```sh

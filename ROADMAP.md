@@ -21,7 +21,8 @@ El árbol ya se compacta y la [fase 3b.3](docs/fase3b3/README.md) repitió la ma
 [fase 4a](docs/fase4a/README.md) inicia la búsqueda en documentos y la
 [fase 4b](docs/fase4b/README.md) encuentra documentos parecidos a otro.
 La [fase 4c](docs/fase4c/README.md) detecta copias y ediciones. La
-[fase 5](docs/fase5/README.md) mide hasta dónde sirve un kd-tree.
+[fase 5](docs/fase5/README.md) mide hasta dónde sirve un kd-tree
+y la [fase 6](docs/fase6/README.md) compara MinHash y LSH con la búsqueda exacta de copias.
 
 ## Palabras
 
@@ -68,7 +69,7 @@ más rápida? Mediremos por idioma, sin mezclar resultados de distintos tamaños
 | [4b](docs/fase4b/README.md) | Buscar artículos similares a uno dado con vectores TF-IDF y coseno. | Excluir el documento de consulta por identificador, definir el caso de vector nulo y comparar con todos los demás. |
 | [4c](docs/fase4c/README.md) | Detectar copias exactas y versiones editadas con secuencias de palabras y Jaccard. | Distinguir una copia, una edición y un texto diferente sobre el mismo tema. Medir omisiones y falsos positivos. |
 | [5](docs/fase5/README.md) | Construir un kd-tree para distintas dimensiones. | Normalizar tras elegir coordenadas. Comparar con la búsqueda euclídea exhaustiva sobre los mismos vectores y medir la poda. |
-| 6 | Generar pares candidatos con MinHash y LSH por bandas. | Verificar con Jaccard exacto y medir pares recuperados frente a todas las parejas sobre el mismo umbral. |
+| [6](docs/fase6/README.md) | Generar pares candidatos con MinHash y LSH por bandas. | Verificar con Jaccard exacto y medir pares recuperados frente a todas las parejas sobre el mismo umbral. |
 | 7 | Comparar grafos k-NN y HSP. | Separar el costo de construcción de la calidad de búsqueda. Variar el presupuesto de nodos visitados. |
 
 Lecturas para las fases 4 a 7:

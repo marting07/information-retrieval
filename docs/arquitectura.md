@@ -243,6 +243,12 @@ sin vector produce una fila con `rank` 0. Una línea inexistente termina con có
 | `index_bytes` | Lote | Capacidad de los vectores y del árbol. |
 | `documents`, `vectors`, `nodes` | Lote | Documentos, documentos con vector y nodos del árbol. |
 
+## Parejas de la fase 6
+
+`proximidad minhash W UMBRAL BANDAS FILAS DOCUMENTOS` produce las columnas de la [fase 4c](#parejas-de-la-fase-4c), salvo `visited`,
+`shingles` y `postings`. Aquí `candidates` cuenta las parejas propuestas y verificadas, y `build_ns` incluye calcular las firmas. La firma admite
+hasta 4096 valores.
+
 ## Compatibilidad con la fase 0
 
 `proximidad demo ID [ID ...]` y `python3 -m laboratorio.demo` conservan su
