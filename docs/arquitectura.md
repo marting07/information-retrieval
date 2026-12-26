@@ -195,6 +195,22 @@ distintas. La respuesta puede omitir vecinos y con B ≥ N es exacta. El cliente
 
 Se cumple `evaluations = references + candidates`.
 
+## Búsqueda en documentos de la fase 4a
+
+`proximidad documentos (tfidf | bm25) K DOCUMENTOS` lee un documento por línea y una consulta por línea de la
+entrada estándar. Una consulta sin resultados produce una fila con `rank` 0 y sin documento.
+
+| Campo | Alcance | Significado |
+| --- | --- | --- |
+| `query_id`, `rank` | Fila | Consulta y posición, desde uno. |
+| `doc_id`, `score` | Fila | Línea del documento y puntaje. Mayor es mejor. |
+| `elapsed_ns` | Consulta | Tiempo de búsqueda en nanosegundos. |
+| `visited` | Consulta | Entradas recorridas en las listas. |
+| `matched` | Consulta | Documentos con algún término de la consulta. |
+| `build_ns` | Lote | Tiempo de construcción en nanosegundos. |
+| `index_bytes` | Lote | Capacidad de los vectores y texto de los términos, sin la tabla de dispersión. |
+| `documents`, `terms`, `postings` | Lote | Documentos, términos distintos y entradas. |
+
 ## Compatibilidad con la fase 0
 
 `proximidad demo ID [ID ...]` y `python3 -m laboratorio.demo` conservan su

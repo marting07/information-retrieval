@@ -1,10 +1,14 @@
+import io
+import json
 import subprocess
+import tarfile
 import unittest
+from math import log
 from pathlib import Path
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import distancias, permutantes_escala
+from laboratorio import distancias, documentos, permutantes_escala
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
@@ -420,3 +424,58 @@ class Permutantes(unittest.TestCase):
                 self.assertEqual(p.returncode, 2)
             with self.assertRaises(ValueError):
                 buscar(MOTOR, ruta, "radio", 1, ["ab"], invertido=(3, 2, 1), bkt=True)
+
+    def test_documentos_contra_puntaje_directo_y_medidas_de_calidad(self):
+        textos = ["casa azul casa", "perro azul", "", "casa roja y perro", "azul azul azul mar"]
+        listas = [t.split() for t in textos]
+        media = sum(map(len, listas)) / len(textos)
+        consultas = ["casa azul", "mar", "nada", "perro perro"]
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "documentos.txt"
+            ruta.write_text("\n".join(textos) + "\n", encoding="utf-8", newline="\n")
+            respuestas = documentos.buscar(MOTOR, ruta, "bm25", 10, consultas)
+            for modelo, k in (("otro", "3"), ("bm25", "0")):
+                p = subprocess.run([MOTOR, "documentos", modelo, k, ruta], input=b"a\n", capture_output=True)
+                self.assertEqual(p.returncode, 2)
+        for consulta, respuesta in zip(consultas, respuestas, strict=True):
+            directos = []
+            for i, doc in enumerate(listas, 1):
+                puntaje = 0
+                for t in consulta.split():
+                    df = sum(t in d for d in listas)
+                    tf = doc.count(t)
+                    if tf:
+                        largo = 0.25 + 0.75 * len(doc) / media
+                        puntaje += log(1 + (len(listas) - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2 * largo)
+                if puntaje:
+                    directos.append((-puntaje, i))
+            self.assertEqual([d for d, _ in respuesta.documentos], [i for _, i in sorted(directos)])
+            for (_, a), (b, _) in zip(respuesta.documentos, sorted(directos), strict=True):
+                self.assertAlmostEqual(a, -b)
+        self.assertEqual(respuestas[2].documentos, ())
+        self.assertEqual(documentos.calidad([7, 3], {7}), (1, 1, 1, 1))
+        self.assertEqual(documentos.calidad([], {7}), (0, 0, 0, 0))
+        ndcg, mrr, r10, r100 = documentos.calidad([1, 2, 3, *range(10, 18), 4], {3, 4})
+        self.assertAlmostEqual(ndcg, 0.5 / (1 + 1 / 1.584962500721156))
+        self.assertEqual((mrr, r10, r100), (1 / 3, 0.5, 1))
+
+    def test_lectura_de_colecciones(self):
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "scifact.tar.gz"
+            datos = {"corpus.jsonl": [{"doc_id": 90, "title": "Uno", "abstract": ["a\n", "b"]},
+                                      {"doc_id": 7, "title": "Dos", "abstract": []}],
+                     "claims_dev.jsonl": [{"claim": "algo", "cited_doc_ids": [7]}]}
+            with tarfile.open(ruta, "w:gz") as archivo:
+                for nombre, filas in datos.items():
+                    texto = "\n".join(map(json.dumps, filas)).encode()
+                    info = tarfile.TarInfo(f"data/{nombre}")
+                    info.size = len(texto)
+                    archivo.addfile(info, io.BytesIO(texto))
+            self.assertEqual(documentos.scifact(ruta), (["Uno a b", "Dos"], ["algo"], [{2}]))
+            parrafos = [Path(carpeta) / n for n in ("dev.json", "train.json")]
+            for r, textos in zip(parrafos, (["x", "y"], ["y", "z"]), strict=True):
+                r.write_text(json.dumps({"data": [{"paragraphs": [
+                    {"context": t, "qas": [{"question": f"¿{t}?"}]} for t in textos]}]}), encoding="utf-8")
+            self.assertEqual(documentos.parrafos([("q", "a"), ("q", "b"), ("r", "b")], [("s", "c\n"), ("t", "a")]),
+                             (["a", "b", "c"], ["q", "r"], [{1, 2}, {2}]))
+            self.assertEqual(documentos.preguntas(*parrafos), (["x", "y", "z"], ["¿x?", "¿y?"], [{1}, {2}]))

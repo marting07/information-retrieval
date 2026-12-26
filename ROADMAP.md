@@ -17,7 +17,8 @@ comparar los permutantes con los índices exactos. La [fase 3b.2](docs/fase3b2/R
 estudia siete tamaños con resultados incrementales. Hay un [piloto completo](docs/fase3b2/piloto.md)
 y un [estudio completo](docs/fase3b2/resultados.md) de cinco semillas. Los tiempos
 del BKT están lastrados por la [disposición de sus datos en memoria](docs/fase3b2/README.md#por-qué-ganaba-el-barrido).
-El árbol ya se compacta. Falta repetir la matriz.
+El árbol ya se compacta y la [fase 3b.3](docs/fase3b3/README.md) repitió la matriz. La
+[fase 4a](docs/fase4a/README.md) inicia la búsqueda en documentos.
 
 ## Palabras
 
@@ -60,7 +61,7 @@ más rápida? Mediremos por idioma, sin mezclar resultados de distintos tamaños
 
 | Fase | Consulta o experimento | Verificación |
 | --- | --- | --- |
-| 4a | Recuperar documentos para los términos «espacios métricos» con índice invertido, TF-IDF y BM25. | Recalcular las puntuaciones de cada modelo sin índice. Evaluar relevancia con juicios independientes. |
+| [4a](docs/fase4a/README.md) | Recuperar documentos para los términos «espacios métricos» con índice invertido, TF-IDF y BM25. | Recalcular las puntuaciones de cada modelo sin índice. Evaluar relevancia con juicios independientes. |
 | 4b | Buscar artículos similares a uno dado con vectores TF-IDF y coseno. | Excluir el documento de consulta por identificador, definir el caso de vector nulo y comparar con todos los demás. |
 | 4c | Detectar copias exactas y versiones editadas con secuencias de palabras y Jaccard. | Distinguir una copia, una edición y un texto diferente sobre el mismo tema. Medir omisiones y falsos positivos. |
 | 5 | Construir un kd-tree para distintas dimensiones. | Normalizar tras elegir coordenadas. Comparar con la búsqueda euclídea exhaustiva sobre los mismos vectores y medir la poda. |
