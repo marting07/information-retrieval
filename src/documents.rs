@@ -180,7 +180,6 @@ impl DocumentIndex {
         let n = self.lengths.len() as f64;
         let mut scores = vec![0.0; self.lengths.len()];
         let mut seen = vec![false; self.lengths.len()];
-        let mut touched = Vec::new();
         let mut visited = 0;
         let mut query_norm = 0.0;
         for (t, query_tf) in terms {
@@ -192,31 +191,35 @@ impl DocumentIndex {
                 Model::Bm25 => f64::from(query_tf) * (1.0 + (n - df + 0.5) / (df + 0.5)).ln(),
             };
             query_norm += query_weight.powi(2);
+            let gain = |tf| query_weight * (log_frequency(tf) * (n / df).ln());
+            // Casi todas las frecuencias son pequeñas. La tabla evita un logaritmo por entrada.
+            let gains: [f64; 16] = std::array::from_fn(|tf| gain(tf as u32));
             for &(doc, tf) in list {
                 let doc = doc as usize;
-                if !seen[doc] {
-                    seen[doc] = true;
-                    touched.push(doc);
-                }
-                scores[doc] += query_weight
-                    * match model {
-                        Model::TfIdf => log_frequency(tf) * (n / df).ln(),
-                        Model::Bm25 => {
-                            let tf = f64::from(tf);
-                            let length = f64::from(self.lengths[doc]) / self.mean_length;
-                            tf * (K1 + 1.0) / (tf + K1 * (1.0 - B + B * length))
-                        }
-                    };
+                seen[doc] = true;
+                scores[doc] += match model {
+                    Model::TfIdf => match gains.get(tf as usize) {
+                        Some(&gain) => gain,
+                        None => gain(tf),
+                    },
+                    Model::Bm25 => {
+                        let tf = f64::from(tf);
+                        let length = f64::from(self.lengths[doc]) / self.mean_length;
+                        query_weight * (tf * (K1 + 1.0) / (tf + K1 * (1.0 - B + B * length)))
+                    }
+                };
             }
         }
         if let Some(doc) = skip {
-            touched.retain(|&other| other != doc);
+            seen[doc] = false;
         }
-        let matched = touched.len();
+        let mut matched = 0;
+        let query_norm = query_norm.sqrt();
         let mut hits: Vec<DocumentHit> = Vec::new();
-        for doc in touched {
+        for doc in (0..seen.len()).filter(|&doc| seen[doc]) {
+            matched += 1;
             let score = match model {
-                Model::TfIdf => scores[doc] / (query_norm.sqrt() * self.norms[doc]),
+                Model::TfIdf => scores[doc] / (query_norm * self.norms[doc]),
                 Model::Bm25 => scores[doc],
             };
             // Un término presente en todos los documentos no aporta a TF-IDF.

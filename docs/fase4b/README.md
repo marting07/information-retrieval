@@ -45,15 +45,17 @@ Se consultan hasta 1 000 párrafos al azar entre los que tienen al menos otro de
 
 | Colección | Documentos | Artículos | El primero es del mismo artículo | p50 ms | p95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| XQuAD, español | 240 | 48 | 78,3 % | 0,031 | 0,048 |
-| XQuAD, inglés | 240 | 48 | 79,6 % | 0,017 | 0,027 |
-| SQuAD, inglés | 20 958 | 490 | 73,2 % | 1,71 | 2,76 |
-| MessIRve, español | 160 364 | 84 258 | 21,0 % | 10,2 | 14,7 |
+| XQuAD, español | 240 | 48 | 78,3 % | 0,006 | 0,008 |
+| XQuAD, inglés | 240 | 48 | 79,6 % | 0,006 | 0,008 |
+| SQuAD, inglés | 20 958 | 490 | 73,2 % | 0,317 | 0,408 |
+| MessIRve, español | 160 364 | 84 258 | 21,0 % | 2,32 | 3,32 |
 
 - **El 21 % de MessIRve no significa 79 % de errores.** Su acervo cubre muchos artículos cercanos. Para un párrafo sobre los
   motores de un automóvil, los primeros resultados son los motores de otros modelos. Es parecido, aunque cuenta como fallo.
-- **Cuesta más que buscar unas palabras.** En MessIRve la mediana es 10,2 ms, frente a 2 o 3 ms en la fase 4a. Recorre
-  1,3 millones de entradas y toca casi todos los documentos. Ahí un índice aproximado tiene margen para ganar.
+- **Cuesta poco más que buscar unas palabras.** En MessIRve la mediana es 2,32 ms, frente a 1,5 con TF-IDF en la fase 4a, aunque
+  recorre 1,3 millones de entradas y toca casi todos los documentos.
+- **Los logaritmos dominaban el tiempo.** La primera versión calculaba uno por entrada y tardaba 9,9 ms con otras 400 consultas. Con una
+  tabla por término y los documentos recorridos en orden baja a 2,2 ms, con los mismos resultados.
 
 ## Cómo se midió
 

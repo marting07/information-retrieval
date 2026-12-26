@@ -59,11 +59,11 @@ Cada colección trae sus respuestas correctas. **nDCG@10** premia que aparezcan 
 
 | Colección | Documentos | Consultas | nDCG@10 TF-IDF | nDCG@10 BM25 | Recall@10 BM25 | p50 BM25 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SciFact, inglés | 5 183 | 300 | 0,631 | **0,663** | 0,788 | 0,110 |
-| SQuAD, inglés | 20 958 | 10 570 | 0,735 | **0,802** | 0,901 | 0,347 |
+| SciFact, inglés | 5 183 | 300 | 0,631 | **0,663** | 0,788 | 0,116 |
+| SQuAD, inglés | 20 958 | 10 570 | 0,735 | **0,802** | 0,901 | 0,293 |
 | XQuAD, español | 240 | 1 190 | 0,944 | **0,949** | 0,987 | 0,015 |
-| XQuAD, inglés | 240 | 1 190 | 0,955 | **0,959** | 0,992 | 0,014 |
-| MessIRve, español | 160 364 | 8 099 | 0,312 | **0,350** | 0,502 | 2,05 |
+| XQuAD, inglés | 240 | 1 190 | 0,955 | **0,959** | 0,992 | 0,015 |
+| MessIRve, español | 160 364 | 8 099 | 0,312 | **0,350** | 0,502 | 1,81 |
 
 - **Las búsquedas reales son mucho más difíciles.** MessIRve usa búsquedas hechas desde México. BM25 pone la respuesta entre
   los diez primeros en la mitad de los casos, frente a 99 % en XQuAD. Allí solo hay
