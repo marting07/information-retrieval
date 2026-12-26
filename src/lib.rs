@@ -6,10 +6,12 @@ use trace::{Action, Step};
 mod bkt;
 mod fqa;
 mod fqt;
+mod inverted;
 mod permutants;
 pub use bkt::{BkResults, BkTree};
 pub use fqa::{FqArray, FqaResults};
 pub use fqt::{FqResults, FqTree};
+pub use inverted::{InvertedPermutations, InvertedResults};
 pub use permutants::{PermutationIndex, PermutationResults, PermutationTrace};
 
 /// Distancia de edición con costo unitario sobre valores escalares Unicode.

@@ -13,6 +13,7 @@ from laboratorio.escala import Plan, preparar
 from laboratorio.experimento_permutantes import recall
 
 REFERENCIAS = (16, 64, 128)
+INVERTIDO = (1024, 16)  # referencias y cuántas cercanas guarda cada palabra
 MILESIMAS = (1, 10, 50)  # candidatos por cada mil palabras
 MODOS = (("radio", 1), ("radio", 2), ("radio", 3), ("knn", 10))
 EXACTOS = (("Filtrado", {"filtrado": True}), ("BKT", {"bkt": True}), ("FQA 24", {"fqa": 24}))
@@ -35,7 +36,7 @@ def media(valores):
     return fmean(validos) if validos else float("nan")
 
 
-def comparar(motor, ruta, modo, valor, calentamiento, consultas, configuraciones):
+def comparar(motor, ruta, modo, valor, calentamiento, consultas, aproximados):
     """Filas (método, recall, igual de cerca, mediana en ms). Los exactos deben coincidir."""
     def correr(**opciones):
         filas = buscar(motor, ruta, modo, valor, calentamiento + consultas, **opciones)
@@ -43,11 +44,9 @@ def comparar(motor, ruta, modo, valor, calentamiento, consultas, configuraciones
 
     referencia = correr()
     filas = []
-    for nombre, opciones in EXACTOS + tuple(
-        (f"{p} referencias, {b} candidatos", {"permutantes": (p, b)}) for p, b in configuraciones
-    ):
+    for nombre, opciones in (*EXACTOS, *aproximados):
         respuesta = correr(**opciones)
-        if "permutantes" not in opciones and any(
+        if (nombre, opciones) in EXACTOS and any(
             a.vecinos != b.vecinos for a, b in zip(referencia, respuesta, strict=True)
         ):
             raise ValueError(f"{nombre} difiere del barrido")
@@ -55,6 +54,17 @@ def comparar(motor, ruta, modo, valor, calentamiento, consultas, configuraciones
         filas.append((nombre, media(recall(*p) for p in pares), media(igual_de_cerca(*p) for p in pares),
                       median(r.tiempo_ns for r in respuesta) / 1e6))
     return filas
+
+
+def aproximar(formas, referencias, milesimas, invertido=INVERTIDO):
+    """Métodos aproximados. Cada uno recibe los mismos presupuestos de candidatos."""
+    lotes = [max(1, formas * m // 1000) for m in milesimas]
+    return [
+        *((f"Completo, {p} referencias, {b} candidatos", {"permutantes": (p, b)})
+          for p in referencias for b in lotes),
+        *((f"Invertido, {invertido[0]} referencias, {b} candidatos", {"invertido": (*invertido, b)})
+          for b in lotes),
+    ]
 
 
 def main():
@@ -66,8 +76,11 @@ def main():
     parser.add_argument("--consultas", type=int, default=100)
     parser.add_argument("--semilla", type=int, default=1729)
     parser.add_argument("--referencias", type=int, nargs="+", default=REFERENCIAS)
+    parser.add_argument("--candidatos", type=int, nargs="+", default=MILESIMAS,
+                        help="Candidatos por cada mil palabras")
+    parser.add_argument("--idiomas", nargs="+", choices=("es", "en"), default=("es", "en"))
     args = parser.parse_args()
-    configuraciones = [(p, max(1, args.formas * m // 1000)) for p in args.referencias for m in MILESIMAS]
+    aproximados = aproximar(args.formas, args.referencias, args.candidatos)
     lineas = [f"# Permutantes con {args.formas} formas", "",
               f"{args.consultas} consultas por idioma, semilla {args.semilla}. "
               "Recall y proporción igual de cerca en porcentaje.", "",
@@ -77,14 +90,14 @@ def main():
         datos = externo(args.corpus)
         with TemporaryDirectory(dir=datos) as carpeta:
             ruta = Path(carpeta) / "muestra.txt"
-            for idioma, (palabras, calentamiento, lote) in preparar(datos, Plan()).items():
+            for idioma, (palabras, calentamiento, lote) in preparar(datos, Plan(idiomas=tuple(args.idiomas))).items():
                 muestra = palabras[:args.formas]
                 random.Random(args.semilla).shuffle(muestra)
                 ruta.write_text("\n".join(muestra) + "\n", encoding="utf-8", newline="\n")
                 for modo, valor in MODOS:
                     consulta = f"radio {valor}" if modo == "radio" else f"{valor} vecinos"
                     for nombre, r, cerca, ms in comparar(args.motor, ruta, modo, valor, calentamiento,
-                                                         lote[:args.consultas], configuraciones):
+                                                         lote[:args.consultas], aproximados):
                         lineas.append(f"| {idioma} | {consulta} | {nombre} | {100*r:.1f} | {100*cerca:.1f} | {ms:.3f} |")
                         print(lineas[-1], flush=True)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:

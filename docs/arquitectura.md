@@ -178,6 +178,23 @@ La latencia incluye ordenar las referencias, puntuar la matriz, seleccionar
 candidatos y ordenarlos por distancia real. El cálculo del recall se hace
 aparte, con los identificadores del barrido.
 
+## Índice invertido de permutantes
+
+Usa `--invertido M K B` o `buscar(..., invertido=(M, K, B))`. M es el número de referencias, K cuántas
+guarda cada palabra y B el máximo de líneas que se verifican. Se exige K ≤ M, K ≤ 255 y al menos M cadenas
+distintas. La respuesta puede omitir vecinos y con B ≥ N es exacta. El cliente lee las columnas en `Respuesta.invertido`.
+
+| Campo | Alcance | Significado |
+| --- | --- | --- |
+| `build_ns` | Lote | Tiempo de construcción en nanosegundos. |
+| `build_evaluations` | Lote | N × M evaluaciones de Levenshtein. |
+| `index_bytes` | Lote | Capacidad de las listas, las referencias y la copia del texto. |
+| `references` | Lote | Referencias seleccionadas. |
+| `visited` | Consulta | Entradas recorridas en las K listas. |
+| `candidates` | Consulta | Líneas verificadas, mínimo entre B y N. |
+
+Se cumple `evaluations = references + candidates`.
+
 ## Compatibilidad con la fase 0
 
 `proximidad demo ID [ID ...]` y `python3 -m laboratorio.demo` conservan su

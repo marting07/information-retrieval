@@ -175,8 +175,8 @@ a una edición de su palabra de origen. Estas mediciones describen ese
 escenario. Para elegir parámetros en otra colección haría falta separar
 consultas de ajuste y evaluación y volver a medir.
 
-Con vocabularios reales de hasta un millón de formas, los índices exactos
-[suelen ser más rápidos](../fase3b3/permutantes.md).
+Este índice compara todas las permutaciones y con vocabularios reales es más lento que los
+exactos. El [índice invertido](../fase3b3/permutantes.md) evita ese recorrido.
 
 ## Pruebas y lecturas
 
@@ -186,8 +186,9 @@ presupuestos de 1 a 10 en 10 órdenes de entrada, 4 cantidades de referencias,
 7 consultas y 6 modos o límites. Las [pruebas de integración](../../tests/test_integration.py)
 verifican el CSV, los duplicados, el diccionario vacío y los datos del visor.
 
-La idea de comparar el orden de las referencias procede de Edgar Chávez,
-Karina Figueroa y Gonzalo Navarro, [Effective Proximity Retrieval by Ordering
+La idea de comparar el orden de las referencias es de la [tesis doctoral de Karina
+Figueroa](https://repositorio.uchile.cl/handle/2250/102909), dirigida por Gonzalo Navarro y Edgar Chávez.
+Los tres la publicaron en [Effective Proximity Retrieval by Ordering
 Permutations](https://pubmed.ncbi.nlm.nih.gov/18617721/). Esta implementación
 usa la Rho de Spearman, como se explica arriba.
 La selección determinista de las primeras referencias y los presupuestos
