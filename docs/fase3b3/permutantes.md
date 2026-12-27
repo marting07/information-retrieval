@@ -29,6 +29,9 @@ Cada celda aproximada da el recall y la mediana. El completo usa 64 referencias 
 
 Las tablas completas están en [100 000 formas](permutantes-100k.md) y [un millón](permutantes-1m.md).
 
+Estas comparaciones son anteriores al [FQT a escala](fqt.md), que mejora al mejor exacto en radio 2 y 3. La
+[fase 3b.6](../fase3b6/README.md) añade el costo de construir y reduce los casos en que conviene aproximar.
+
 ## Cómo funciona el índice invertido
 
 1. Se eligen M referencias. Cada palabra guarda solo sus K más cercanas, no la permutación completa.
