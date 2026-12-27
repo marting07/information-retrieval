@@ -26,6 +26,10 @@ con SVG y JavaScript para reproducir la secuencia en el navegador. El HTML
 funciona sin servidor ni recursos externos. El conjunto de consultas es fijo
 y el archivo contiene las palabras completas de los ejemplos sintéticos.
 
+La vista de [resultados medidos](fase3b5/README.md) usa otra [plantilla](../laboratorio/resultados.html).
+Un [lector](../laboratorio/resultados.py) toma los valores de las tablas Markdown publicadas y añade las
+condiciones de cada medición. No ejecuta el motor.
+
 ## Entrada
 
 ```sh
