@@ -98,9 +98,10 @@ Medianas en ms para un millón de formas, antes y ahora.
 
 - **El barrido filtrado es el que más mejora.** Su mediana baja entre 26 y 63 % en las 20 combinaciones
   medidas, frente a 7 a 31 % en FQA 24 y 7 a 26 % en BKT.
-- **Con radio 3 y un millón de formas, estos índices casi no aportan.** El [FQT](fqt.md) sí, con 23 a 26 % menos. El mejor tarda 8,6 % menos que el
+- **Con radio 3 y un millón de formas, estos índices casi no aportan.** El mejor tarda 8,6 % menos que el
   barrido filtrado en español, y en inglés empatan con 0,5 %. En p95 gana el barrido filtrado en ambos idiomas. La
-  [fase 3b.4](../fase3b4/README.md) explica por qué los índices descartan poco con ese radio.
+  [fase 3b.4](../fase3b4/README.md) explica por qué los índices descartan poco con ese radio. Medido aparte, el
+  [FQT](fqt.md) tarda entre 23 y 26 % menos que el barrido filtrado.
 - **Con radio 1 y 2, y con 5 o 10 vecinos, los índices conservan su ventaja en la mediana.** Con radio 1 el mejor es
   entre 10 y 14 veces más rápido que el barrido filtrado, y con radio 2 cerca de 1,6 a 1,9 veces.
 
