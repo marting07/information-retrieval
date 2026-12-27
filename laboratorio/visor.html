@@ -52,7 +52,8 @@ svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;strok
 .track{margin:10px 0 6px;height:6px;background:var(--border);border-radius:6px;overflow:hidden}.track div{height:100%;border-radius:6px;background:#8393b2}.method[aria-pressed=true] .track div{background:var(--action)}
 .method .quiet{font-weight:400;font-size:12px}details{margin:17px 2px 0;color:var(--muted);font-size:14px}summary{cursor:pointer;font-weight:600}details p{max-width:92ch;margin:10px 0}
 #home{white-space:nowrap;font-size:14px;color:#f7faff;border-color:#8393b2;background:transparent;font-weight:500}
-#home:hover{background:#26365a}
+#home:hover,#measured:hover{background:#26365a}
+#measured{white-space:nowrap;font-size:14px;font-weight:500;color:#f7faff;border:1px solid #8393b2;border-radius:9px;padding:8px 12px;text-decoration:none}
 .sample{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:0 18px 14px}.sample code{font-size:13px;color:var(--ink)}
 [hidden]{display:none!important}
 #leafStats{background:var(--paper);border-radius:9px;padding:12px;color:var(--muted);font-size:13px}
@@ -101,7 +102,7 @@ svg g[data-step]{cursor:pointer}svg g[data-step]:hover rect{stroke:#f7faff;strok
 <body>
 <main>
 <header><div><span class="eyebrow">Laboratorio de recuperación de información</span><h1>Búsqueda por <em>proximidad</em></h1></div>
-<button id="home">Restablecer ejemplo</button></header>
+<div class="row"><a id="measured" href="__MEDIDOS__">Ver resultados medidos</a><button id="home">Restablecer ejemplo</button></div></header>
 <section class="card" aria-label="Parámetros de búsqueda">
 <div class="toolbar">
 <label>Diccionario<select id="example"></select></label>

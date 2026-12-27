@@ -20,7 +20,8 @@ tres vecinos de **palo** usando permutantes. Al terminar, cambia **Candidatos**
 de 3 a 5. Observa cuándo aparece **gato** y cómo cambia el recall. Selecciona
 las tarjetas para comparar la misma consulta con el barrido, BKT, FQT y FHFQT.
 
-El archivo generado en `results/visor.html` se puede abrir sin conexión.
+El archivo generado en `results/visor.html` se puede abrir sin conexión. El botón
+**Ver resultados medidos** abre las [mediciones a escala](docs/fase3b5/README.md).
 Contiene recorridos de tres diccionarios sintéticos, con consultas y parámetros
 predefinidos. La [guía del visor](docs/fase3/README.md#recorrido-interactivo)
 explica cada paso. Para consultas libres usa la terminal.

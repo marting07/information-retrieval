@@ -10,7 +10,7 @@ from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
 from laboratorio import (
-    amortizar, copias, distancias, documentos, fqt_escala, grafos, minhash, nsw, parecidos, permutantes_escala, vectores,
+    amortizar, copias, distancias, documentos, fqt_escala, grafos, minhash, nsw, parecidos, permutantes_escala, resultados, vectores,
 )
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
@@ -249,6 +249,11 @@ class Explorador(unittest.TestCase):
                 cwd=MOTOR.parents[2], check=True, capture_output=True,
             )
             contenido = archivo.read_text(encoding="utf-8")
+            medidos = archivo.with_name("visor-resultados.html").read_text(encoding="utf-8")
+        self.assertIn('href="visor-resultados.html"', contenido)
+        self.assertIn('href="visor.html"', medidos)
+        incluidos = json.loads(medidos.split('type="application/json">')[1].split("</script>")[0])
+        self.assertEqual(incluidos["mediciones"], resultados.reunir())
         self.assertNotIn("__RECORRIDOS__", contenido)
         ejemplos = json.loads(contenido.split('type="application/json">')[1].split("</script>")[0])
         self.assertEqual(len(ejemplos), 3)
@@ -284,6 +289,35 @@ class Explorador(unittest.TestCase):
                         self.assertIn(nodo, range(len(series["node"])))
                         if accion == "Prune":
                             self.assertGreater(valor, radio)
+
+
+class ResultadosPublicados(unittest.TestCase):
+    def test_conserva_cada_valor_de_las_tablas(self):
+        mediciones = {m["id"]: m for m in resultados.reunir()}
+        self.assertEqual({k: len(m["filas"]) for k, m in mediciones.items()},
+                         {"fqt": 80, "matriz": 560, "costo": 120, "permutantes": 176})
+        for m in mediciones.values():
+            claves = [(f["n"], f["idioma"], f["consulta"], f["metodo"]) for f in m["filas"]]
+            self.assertEqual(len(set(claves)), len(claves))
+            self.assertTrue(all((resultados.RAIZ / ruta).is_file() for ruta in [m["guia"], *m["tablas"]]))
+            for f in m["filas"]:
+                self.assertTrue(f["mediana"] or f["media"])
+                self.assertEqual(f["familia"] == "Permutantes", f["metodo"].startswith(("Completo", "Invertido")))
+
+    def test_lee_ambos_formatos_y_rechaza_columnas_nuevas(self):
+        ancha = ("| N | Idioma | Consulta | Semillas | Barrido filtrado | BKT |\n| ---: | --- | --- | ---: | ---: | ---: |\n"
+                 "| 10 | es | knn 1 | 5 | 2.5 / 3.5 · 40.0 % | **0.5** / 1.5 · 4.0 % |\n")
+        filas = {f["metodo"]: f for f in resultados.leer(ancha)}
+        self.assertEqual(set(filas), {"Filtrado", "BKT"})
+        self.assertEqual([filas["BKT"][k] for k in ("n", "consulta", "mediana", "p95", "distancias")],
+                         [10, "1 vecino", 0.5, 1.5, 4])
+        larga = ("| Idioma | Consulta | Método | Mediana ms | Construir s |\n| --- | --- | --- | ---: | ---: |\n"
+                 "| en | radio 2 | Filtrado | 3.0 | – |\n| en | radio 2 | FQT 64 | 2.0 | 1.5 |\n")
+        barrido, indice = resultados.leer(larga, 100)
+        self.assertEqual((barrido["n"], barrido["construir"], barrido["familia"]), (100, None, "Filtrado"))
+        self.assertEqual((indice["construir"], indice["familia"], indice["p95"]), (1500, "FQT", None))
+        with self.assertRaises(KeyError):
+            resultados.leer(larga.replace("Mediana ms", "Otra"), 100)
 
 
 class AlturaFija(unittest.TestCase):
