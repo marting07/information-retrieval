@@ -107,7 +107,7 @@ y U el número de cadenas distintas. Se calculan exactamente U × H distancias
 durante la construcción de un árbol no vacío. Hay a lo sumo L + 1 etiquetas
 por nodo. Con el agrupamiento inicial por tabla de dispersión, el tiempo
 esperado es O(N(L+1) + UH(L+1)²). La memoria persistente del índice es
-O(N + M), con M ≤ 1 + UH. Las cadenas de nodos con un único hijo pueden
+O(N + M) más una copia de las cadenas distintas, con M ≤ 1 + UH. Las cadenas de nodos con un único hijo pueden
 hacer costosas las alturas grandes.
 
 Si se evalúan P pivotes, se comprueban C grupos en hojas y R de esos grupos
