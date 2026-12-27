@@ -10,7 +10,7 @@ from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
 from laboratorio import (
-    copias, distancias, documentos, fqt_escala, grafos, minhash, nsw, parecidos, permutantes_escala, vectores,
+    amortizar, copias, distancias, documentos, fqt_escala, grafos, minhash, nsw, parecidos, permutantes_escala, vectores,
 )
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
@@ -426,6 +426,20 @@ class Permutantes(unittest.TestCase):
             # Un método aproximado sí difiere y debe detener la medición.
             with self.assertRaisesRegex(ValueError, "difiere"):
                 fqt_escala.comparar(MOTOR, ruta, "radio", 2, [], ["matos"], {"Aproximado": {"permutantes": (4, 1)}})
+
+    def test_tramos_coinciden_con_el_costo_total(self):
+        costos = {"barrido": (0, 10), "medio": (50, 4), "caro": (200, 1), "inutil": (300, 5)}
+        cortes = amortizar.tramos(costos)
+        self.assertEqual(cortes, [(1, "barrido"), (9, "medio"), (51, "caro")])
+        for consultas in range(1, 120):
+            elegido = [m for desde, m in cortes if desde <= consultas][-1]
+            totales = {m: c + consultas * t for m, (c, t) in costos.items()}
+            self.assertEqual(totales[elegido], min(totales.values()))
+        self.assertEqual(amortizar.describir(cortes), "barrido hasta 8, medio hasta 50, caro desde 51")
+        self.assertEqual(amortizar.describir([(1, "barrido")]), "barrido siempre")
+        self.assertEqual(amortizar.equilibrio((50, 4), (0, 10)), 9)
+        self.assertEqual(amortizar.equilibrio((1, 4), (0, 10)), 1)
+        self.assertIsNone(amortizar.equilibrio((50, 10), (0, 10)))
 
     def test_indice_invertido_y_parametros(self):
         with TemporaryDirectory() as carpeta:
