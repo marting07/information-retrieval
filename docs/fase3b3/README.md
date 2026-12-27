@@ -10,8 +10,9 @@ sus datos en memoria. Aquí se repite la matriz con el árbol corregido y tres r
 | [BKT](../fase2a/README.md) | `--bkt` | Ramas, por distancia al nodo. |
 | [FQA](../fase2d/README.md) 16 y 24 | `--fqa 16`, `--fqa 24` | Tramos, por distancia a 16 o 24 pivotes. |
 
-El FHFQT se omite porque el FQA contiene la misma información y fue más rápido. El FQT queda
-para otra entrega. Los permutantes son aproximados y se miden [aparte](permutantes.md).
+El FHFQT se omite porque el FQA contiene la misma información y fue más rápido. El
+[FQT](fqt.md) se midió después, en otro equipo, y ganó con radio 2 y 3. Los permutantes son
+aproximados y se miden [aparte](permutantes.md).
 
 ## Resultados
 

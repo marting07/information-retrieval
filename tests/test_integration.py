@@ -9,7 +9,9 @@ from random import Random
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import copias, distancias, documentos, grafos, minhash, nsw, parecidos, permutantes_escala, vectores
+from laboratorio import (
+    copias, distancias, documentos, fqt_escala, grafos, minhash, nsw, parecidos, permutantes_escala, vectores,
+)
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
@@ -410,6 +412,20 @@ class Permutantes(unittest.TestCase):
         self.assertEqual(calidad[:3] + calidad[4::2], [(1, 1)] * 5)
         self.assertLess(calidad[3][0], 1)
         self.assertLess(calidad[5][0], 1)
+
+    def test_fqt_a_escala_coincide_con_el_barrido(self):
+        palabras = [a + b + c for a in ("p", "ma", "ni") for b in "aeiou" for c in ("", "s", "tos")]
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "palabras.txt"
+            ruta.write_text("\n".join(palabras) + "\n", encoding="utf-8", newline="\n")
+            for turno, (modo, valor) in enumerate(fqt_escala.MODOS):
+                salidas = fqt_escala.comparar(MOTOR, ruta, modo, valor, ["pa"], ["matos", "nis"],
+                                              {"BKT": {"bkt": True}, "FQT 2": {"fqt": 2}}, turno)
+                self.assertEqual(list(salidas), ["BKT", "FQT 2"])
+                self.assertEqual([len(filas) for filas in salidas.values()], [2, 2])
+            # Un método aproximado sí difiere y debe detener la medición.
+            with self.assertRaisesRegex(ValueError, "difiere"):
+                fqt_escala.comparar(MOTOR, ruta, "radio", 2, [], ["matos"], {"Aproximado": {"permutantes": (4, 1)}})
 
     def test_indice_invertido_y_parametros(self):
         with TemporaryDirectory() as carpeta:

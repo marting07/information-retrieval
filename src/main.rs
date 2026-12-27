@@ -49,7 +49,7 @@ enum Index<'a> {
     Scan,
     Filtered,
     Bkt(BkTree),
-    Fqt(FqTree<'a>),
+    Fqt(FqTree),
     Fqa(FqArray),
     Perm(PermutationIndex<'a>, NonZeroUsize),
     Inverted(InvertedPermutations, NonZeroUsize),

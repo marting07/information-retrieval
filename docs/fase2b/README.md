@@ -143,7 +143,8 @@ consulta. Una distancia cuesta O((L+1)²). En la construcción se evalúan a lo
 sumo U × H distancias. El reparto busca la etiqueta entre un máximo de L+1
 valores por nodo. Con la agrupación inicial de costo esperado lineal en el
 texto, el tiempo esperado es O(N(L+1) + UH(L+1)²). Los vectores persistentes
-del índice ocupan O(N+M) espacio. Las ramas de un solo hijo también consumen
+del índice ocupan O(N+M) espacio, más una copia de las cadenas distintas guardada
+en el orden de las hojas. Las ramas de un solo hijo también consumen
 memoria.
 
 Si se alcanzan P niveles y se hacen F cálculos nuevos en hojas, hay exactamente
@@ -179,6 +180,10 @@ python3 -B -m laboratorio.experimento_fqt ./target/release/proximidad results/fa
 - La memoria del índice estima la capacidad de sus vectores persistentes.
   El máximo de memoria residente entre procesos hijos se mide mediante
   `getrusage`. Se comparan palabras, distancias, identificadores y orden.
+
+Estas mediciones son anteriores a la copia contigua de las palabras y a la distancia con límite.
+Los conteos no cambian, pero los tiempos y la memoria sí. A escala se miden en la
+[fase 3b.3](../fase3b3/fqt.md).
 
 ### Qué aporta la caché
 
