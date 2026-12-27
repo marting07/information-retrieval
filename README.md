@@ -210,6 +210,15 @@ firma corta. Recibe el largo de la secuencia, el Jaccard mínimo, las bandas y l
 ./target/debug/proximidad minhash 3 0.2 16 2 ejemplos/copias.txt
 ```
 
+## Fase 7 · Grafos de vecinos
+
+La [fase 7](docs/fase7/README.md) une cada documento con otros parecidos y busca saltando entre ellos. Recibe los vecinos candidatos, los
+grados de k-NN, los resultados por consulta y los presupuestos de documentos visitados.
+
+```sh
+printf 'espacios métricos\n' | ./target/debug/proximidad grafos 3 2 3 4,5 ejemplos/documentos.txt
+```
+
 ## Verificación local
 
 ```sh

@@ -189,6 +189,24 @@ impl DocumentIndex {
         self.rank(known, model, k, None)
     }
 
+    /// Vector TF-IDF unitario de un texto, con los términos que están en el índice.
+    pub(crate) fn unit(&self, text: &str) -> Vec<(u32, f32)> {
+        let terms = count(text);
+        let known = terms.iter().filter_map(|(term, tf)| {
+            let t = *self.terms.get(term)?;
+            Some((t as u32, self.weight(t, *tf)))
+        });
+        let known: Vec<_> = known.collect();
+        let norm = known.iter().map(|(_, w)| w * w).sum::<f64>().sqrt();
+        let unit = known.iter().map(|&(t, w)| (t, (w / norm) as f32));
+        unit.filter(|(_, w)| *w > 0.0).collect()
+    }
+
+    fn weight(&self, term: usize, tf: u32) -> f64 {
+        let df = self.starts[term + 1] - self.starts[term];
+        log_frequency(tf) * (self.len() as f64 / df as f64).ln()
+    }
+
     /// Recorre las listas de los términos (número, frecuencia) y omite el documento `skip`, desde cero.
     fn rank(
         &self,
@@ -246,6 +264,10 @@ impl DocumentIndex {
             if score.is_nan() || score <= 0.0 {
                 continue;
             }
+            // Los documentos van en orden, así que en un empate pierde el que llega después.
+            if hits.len() == k.get() && score <= hits[k.get() - 1].score {
+                continue;
+            }
             let hit = DocumentHit { score, id: doc + 1 };
             let better = |h: &DocumentHit| h.score > score || (h.score == score && h.id < hit.id);
             let place = hits.partition_point(better);
@@ -295,6 +317,19 @@ impl<'a> SimilarDocuments<'a> {
             starts,
             terms,
         }
+    }
+
+    pub(crate) fn index(&self) -> &'a DocumentIndex {
+        self.index
+    }
+
+    /// Vector TF-IDF unitario del documento `doc`, desde cero. Omite los pesos nulos.
+    pub(crate) fn unit(&self, doc: usize) -> impl Iterator<Item = (u32, f32)> {
+        let norm = self.index.norms[doc];
+        let own = &self.terms[self.starts[doc]..self.starts[doc + 1]];
+        own.iter()
+            .map(move |&(t, tf)| (t, (self.index.weight(t as usize, tf) / norm) as f32))
+            .filter(|(_, w)| *w > 0.0)
     }
 
     /// Los k documentos con mayor coseno respecto al de la línea `id`, sin incluirlo.

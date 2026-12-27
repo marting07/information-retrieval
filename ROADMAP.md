@@ -23,6 +23,7 @@ El árbol ya se compacta y la [fase 3b.3](docs/fase3b3/README.md) repitió la ma
 La [fase 4c](docs/fase4c/README.md) detecta copias y ediciones. La
 [fase 5](docs/fase5/README.md) mide hasta dónde sirve un kd-tree
 y la [fase 6](docs/fase6/README.md) compara MinHash y LSH con la búsqueda exacta de copias.
+La [fase 7](docs/fase7/README.md) busca con grafos k-NN y HSP. Falta el grafo NSW.
 
 ## Palabras
 
@@ -70,7 +71,8 @@ más rápida? Mediremos por idioma, sin mezclar resultados de distintos tamaños
 | [4c](docs/fase4c/README.md) | Detectar copias exactas y versiones editadas con secuencias de palabras y Jaccard. | Distinguir una copia, una edición y un texto diferente sobre el mismo tema. Medir omisiones y falsos positivos. |
 | [5](docs/fase5/README.md) | Construir un kd-tree para distintas dimensiones. | Normalizar tras elegir coordenadas. Comparar con la búsqueda euclídea exhaustiva sobre los mismos vectores y medir la poda. |
 | [6](docs/fase6/README.md) | Generar pares candidatos con MinHash y LSH por bandas. | Verificar con Jaccard exacto y medir pares recuperados frente a todas las parejas sobre el mismo umbral. |
-| 7 | Comparar grafos k-NN y HSP. | Separar el costo de construcción de la calidad de búsqueda. Variar el presupuesto de nodos visitados. |
+| [7a](docs/fase7/README.md) | Comparar grafos k-NN y HSP. | Separar el costo de construcción de la calidad de búsqueda. Variar el presupuesto de nodos visitados. |
+| 7b | Construir un grafo NSW: insertar los documentos uno por uno y enlazar cada uno con los vecinos que encuentra una búsqueda en el grafo ya construido. | Compararlo con k-NN y HSP en las mismas consultas y presupuestos. Medir la construcción y variar los enlaces y el orden de inserción. |
 
 Lecturas para las fases 4 a 7:
 
@@ -78,5 +80,6 @@ Lecturas para las fases 4 a 7:
 - Princeton, [ejercicio de árboles kd](https://coursera.cs.princeton.edu/algs4/assignments/kdtree/specification.php).
 - Stanford, [MinHash y LSH](https://web.stanford.edu/class/cs246/slides/03-lsh.pdf).
 - Talamantes y Chávez, [grafos de proximidad por semiespacios](https://arxiv.org/abs/2102.02755).
+- Malkov, Ponomarenko, Logvinov y Krylov, [grafos navegables de mundo pequeño (NSW)](https://doi.org/10.1016/j.is.2013.10.006).
 
 Cada entrega algorítmica sigue el [protocolo de experimentación](docs/experimentos.md).

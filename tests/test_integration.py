@@ -9,7 +9,7 @@ from random import Random
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import copias, distancias, documentos, minhash, parecidos, permutantes_escala, vectores
+from laboratorio import copias, distancias, documentos, grafos, minhash, parecidos, permutantes_escala, vectores
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
@@ -536,6 +536,23 @@ class Permutantes(unittest.TestCase):
                          ["50.0 % (70.0 %)", "100.0 % (100.0 %)", "100.0 % (100.0 %)"])
         with self.assertRaises(ValueError):
             minhash.comparar(exactas, {(2, 3): 0.5}, 1, 1)
+
+    def test_grafos_con_presupuesto_completo_son_exactos(self):
+        ejemplo = MOTOR.parents[2] / "ejemplos/documentos.txt"
+        consultas = ["espacios métricos", "el café", "nada"]
+        exactos = documentos.buscar(MOTOR, ejemplo, "tfidf", 3, consultas)
+        visitas = grafos.recorrer(MOTOR, ejemplo, 3, (1, 2), 3, (2, 5), consultas)
+        self.assertEqual(list(visitas), [(g, p) for g in ("hsp", "knn-1", "knn-2") for p in (2, 5)])
+        for (_, presupuesto), r in visitas.items():
+            self.assertEqual([v.evaluaciones for v in r], [presupuesto] * 3)
+            if presupuesto == 5:
+                self.assertEqual([[d for d, _ in v.documentos] for v in r],
+                                 [[d for d, _ in e.documentos] for e in exactos])
+        for args in (("0", "1", "1", "1"), ("1", "1,", "1", "1"), ("1", "1", "0", "1"), ("1", "1", "1", "1,0")):
+            p = subprocess.run([MOTOR, "grafos", *args, ejemplo], input=b"a\n", capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        dentro, fuera = grafos.separar(list("abcdef"), 2, 1)
+        self.assertEqual((len(dentro), sorted(dentro + fuera)), (4, list("abcdef")))
 
     def test_lectura_de_colecciones(self):
         with TemporaryDirectory() as carpeta:
