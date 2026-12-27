@@ -25,12 +25,15 @@ Visita = namedtuple("Visita", "documentos tiempo_ns evaluaciones grafo_ns enlace
 
 
 def recorrer(motor, ruta, candidatos, grados, k, presupuestos, consultas):
-    """Por cada (grafo, presupuesto), una respuesta por consulta."""
+    """Por cada (grafo, presupuesto), una respuesta por consulta en HSP y k-NN."""
+    return ejecutar(motor, ["grafos", str(candidatos), ",".join(map(str, grados))], ruta, k, presupuestos, consultas)
+
+
+def ejecutar(motor, orden, ruta, k, presupuestos, consultas):
     if any("\n" in q or "\r" in q for q in consultas):
         raise ValueError("Cada consulta debe ocupar una línea")
     proceso = subprocess.run(
-        [str(motor.resolve()), "grafos", str(candidatos), ",".join(map(str, grados)), str(k),
-         ",".join(map(str, presupuestos)), str(ruta)],
+        [str(motor.resolve()), *orden, str(k), ",".join(map(str, presupuestos)), str(ruta)],
         input="".join(q + "\n" for q in consultas).encode(), capture_output=True, check=True)
     filas = csv.reader(io.StringIO(proceso.stdout.decode()), strict=True)
     if next(filas, None) != CABECERA:
@@ -41,9 +44,9 @@ def recorrer(motor, ruta, candidatos, grados, k, presupuestos, consultas):
         medidas[clave] = tuple(map(int, resto))
         if int(rango):
             listas[clave].append((int(documento), float(puntaje)))
-    nombres = ["hsp", *(f"knn-{g}" for g in grados)]
+    # Los grafos salen en el orden en que se construyeron.
     return {(g, p): [Visita(tuple(listas[g, p, q]), *medidas[g, p, q]) for q in range(1, len(consultas) + 1)]
-            for g in nombres for p in presupuestos}
+            for g, p in dict.fromkeys(clave[:2] for clave in medidas)}
 
 
 def separar(textos, cuantas, semilla):

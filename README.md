@@ -217,7 +217,10 @@ grados de k-NN, los resultados por consulta y los presupuestos de documentos vis
 
 ```sh
 printf 'espacios métricos\n' | ./target/debug/proximidad grafos 3 2 3 4,5 ejemplos/documentos.txt
+printf 'espacios métricos\n' | ./target/debug/proximidad nsw 2 4 orden 3 4,5 ejemplos/documentos.txt
 ```
+
+El segundo construye un [grafo NSW](docs/fase7/nsw.md), con 2 enlaces y 4 visitas por inserción.
 
 ## Verificación local
 

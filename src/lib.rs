@@ -19,7 +19,7 @@ pub use documents::{
 };
 pub use fqa::{FqArray, FqaResults};
 pub use fqt::{FqResults, FqTree};
-pub use graph::{Graph, GraphResults, Neighborhoods};
+pub use graph::{Graph, GraphResults, Neighborhoods, VectorSpace};
 pub use inverted::{InvertedPermutations, InvertedResults};
 pub use kdtree::{KdTree, VectorHit, VectorResults, Vectors};
 pub use minhash::{MinHashIndex, MinHashResults};

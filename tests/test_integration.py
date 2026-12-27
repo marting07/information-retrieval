@@ -9,7 +9,7 @@ from random import Random
 from statistics import fmean, pvariance
 from tempfile import TemporaryDirectory
 
-from laboratorio import copias, distancias, documentos, grafos, minhash, parecidos, permutantes_escala, vectores
+from laboratorio import copias, distancias, documentos, grafos, minhash, nsw, parecidos, permutantes_escala, vectores
 from laboratorio.buscar import Vecino, buscar
 from laboratorio.demo import Resultado, ejecutar
 
@@ -551,6 +551,20 @@ class Permutantes(unittest.TestCase):
         for args in (("0", "1", "1", "1"), ("1", "1,", "1", "1"), ("1", "1", "0", "1"), ("1", "1", "1", "1,0")):
             p = subprocess.run([MOTOR, "grafos", *args, ejemplo], input=b"a\n", capture_output=True)
             self.assertEqual((p.returncode, p.stdout), (2, b""))
+        visitas = grafos.ejecutar(MOTOR, ["nsw", "1,2", "3", "azar"], ejemplo, 3, (2, 5), consultas)
+        self.assertEqual(list(visitas), [(g, p) for g in ("nsw-1-3", "nsw-2-3") for p in (2, 5)])
+        for (_, presupuesto), r in visitas.items():
+            if presupuesto == 5:
+                self.assertEqual([[d for d, _ in v.documentos] for v in r],
+                                 [[d for d, _ in e.documentos] for e in exactos])
+        for args in (("1", "1", "otro", "1", "1"), ("0", "1", "azar", "1", "1"), ("1", "0", "orden", "1", "1")):
+            p = subprocess.run([MOTOR, "nsw", *args, ejemplo], input=b"a\n", capture_output=True)
+            self.assertEqual((p.returncode, p.stdout), (2, b""))
+        with TemporaryDirectory() as carpeta:
+            textos = [f"tema{i % 3} palabra{i}" for i in range(12)]
+            filas, _ = nsw.evaluar(MOTOR, carpeta, "Prueba", textos, 2, 1)
+        self.assertEqual(len(filas), 6)
+        self.assertTrue(all(f.count("100.0 %") == 3 for f in filas))
         dentro, fuera = grafos.separar(list("abcdef"), 2, 1)
         self.assertEqual((len(dentro), sorted(dentro + fuera)), (4, list("abcdef")))
 

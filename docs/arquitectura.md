@@ -253,6 +253,8 @@ hasta 4096 valores.
 
 `proximidad grafos CANDIDATOS GRADOS K PRESUPUESTOS DOCUMENTOS` lee una consulta de texto por línea. `GRADOS` y `PRESUPUESTOS` admiten
 varios enteros separados por comas. Construye un grafo HSP y uno k-NN por grado, y repite las consultas con cada presupuesto.
+`proximidad nsw ENLACES VISITAS (orden | azar) K PRESUPUESTOS DOCUMENTOS` produce las mismas columnas para cada combinación de
+`ENLACES` y `VISITAS`. En ese caso `graph` es `nsw-ENLACES-VISITAS`, `neighbors_ns` es 0 y `graph_ns` es toda la construcción.
 
 | Campo | Alcance | Significado |
 | --- | --- | --- |
