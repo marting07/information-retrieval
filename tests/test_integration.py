@@ -295,7 +295,7 @@ class ResultadosPublicados(unittest.TestCase):
     def test_conserva_cada_valor_de_las_tablas(self):
         mediciones = {m["id"]: m for m in resultados.reunir()}
         self.assertEqual({k: len(m["filas"]) for k, m in mediciones.items()},
-                         {"fqt": 80, "matriz": 560, "costo": 120, "permutantes": 176, "altura": 120, "terminos": 10, "grafos": 60,
+                         {"fqt": 80, "matriz": 560, "costo": 144, "permutantes": 176, "altura": 120, "terminos": 10, "grafos": 60,
                           "nsw": 42, "kdtree": 60, "copias": 18})
         for m in mediciones.values():
             claves = [(f["n"], f["idioma"], f["consulta"], f["metodo"]) for f in m["filas"]]

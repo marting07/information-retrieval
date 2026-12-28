@@ -16,7 +16,8 @@ from laboratorio.fqt_escala import comparar
 EXACTOS = {"Filtrado": {"filtrado": True}, "BKT": {"bkt": True}, "FQA 24": {"fqa": 24}, "FQT 64": {"fqt": 64}}
 MODOS = (("radio", 1), ("radio", 2), ("radio", 3), ("knn", 10))
 INVERTIDO = (1024, 16)  # referencias y cuántas cercanas guarda cada palabra
-CANDIDATOS = 20  # el invertido verifica una de cada tantas palabras
+COMPLETO = 64  # referencias del índice que guarda permutaciones enteras
+CANDIDATOS = 20  # los permutantes verifican una de cada tantas palabras
 
 
 def tramos(costos):
@@ -50,7 +51,7 @@ def equilibrio(indice, barrido):
 
 def costo(filas):
     """Construcción y media por consulta en ms, y MiB del índice."""
-    indices = [i for r in filas if (i := r.bkt or r.fqa or r.fqt or r.invertido)]
+    indices = [i for r in filas if (i := r.bkt or r.fqa or r.fqt or r.invertido or r.permutantes)]
     media = fmean(r.tiempo_ns for r in filas) / 1e6
     if not indices:
         return 0.0, media, 0.0
@@ -97,12 +98,14 @@ def main():
                         for modo, valor in MODOS:
                             salidas = comparar(args.motor, ruta, modo, valor, calentamiento, consultas, EXACTOS, turno)
                             if not turno:  # construirlo es caro y basta una semilla
-                                filas = buscar(args.motor, ruta, modo, valor, calentamiento + consultas,
-                                               invertido=(*INVERTIDO, max(1, formas // CANDIDATOS)))
-                                salidas["Invertido"] = filas[len(calentamiento):]
-                                valores = [recall(a.vecinos, b.vecinos) for a, b in
-                                           zip(salidas["Filtrado"], salidas["Invertido"], strict=True)]
-                                calidad[modo, valor] = fmean(v for v in valores if v is not None)
+                                b = max(1, formas // CANDIDATOS)
+                                for nombre, opciones in (("Completo", {"permutantes": (COMPLETO, b)}),
+                                                         ("Invertido", {"invertido": (*INVERTIDO, b)})):
+                                    filas = buscar(args.motor, ruta, modo, valor, calentamiento + consultas, **opciones)
+                                    salidas[nombre] = filas[len(calentamiento):]
+                                    valores = [recall(x.vecinos, y.vecinos) for x, y in
+                                               zip(salidas["Filtrado"], salidas[nombre], strict=True)]
+                                    calidad[modo, valor, nombre] = fmean(v for v in valores if v is not None)
                             for nombre, filas in salidas.items():
                                 medidas.setdefault((modo, valor), {}).setdefault(nombre, []).extend(filas)
                     for (modo, valor), metodos in medidas.items():
@@ -114,14 +117,14 @@ def main():
                         print(resumen[-1], flush=True)
                         for nombre, (construir, media, mib) in costos.items():
                             pago = equilibrio((construir, media), costos["Filtrado"][:2])
-                            r = calidad[modo, valor] if nombre == "Invertido" else 1
+                            r = calidad.get((modo, valor, nombre), 1)
                             detalle.append(f"{clave} | {nombre} | {100 * r:.1f} | {construir:.1f} | {media:.3f} | "
                                            f"{mib:.1f} | {'–' if nombre == 'Filtrado' or pago is None else pago} |")
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
     lineas = ["# Cuándo se paga cada índice", "",
               f"{len(consultas)} consultas por idioma y semilla. Semillas {', '.join(map(str, args.semillas))}. "
-              "El invertido usa solo la primera.", "",
+              "Los permutantes usan solo la primera.", "",
               "## Método exacto más barato según el número de consultas", "",
               "| N | Idioma | Consulta | Menor costo total |", "| ---: | --- | --- | --- |", *resumen, "",
               "## Costos", "",
