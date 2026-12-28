@@ -47,19 +47,20 @@ Se consultan hasta 1 000 párrafos al azar entre los que tienen al menos otro de
 | --- | ---: | ---: | ---: | ---: | ---: |
 | XQuAD, español | 240 | 48 | 78,3 % | 0,006 | 0,008 |
 | XQuAD, inglés | 240 | 48 | 79,6 % | 0,006 | 0,008 |
-| SQuAD, inglés | 20 958 | 490 | 73,2 % | 0,317 | 0,408 |
-| MessIRve, español | 160 364 | 84 258 | 21,0 % | 2,32 | 3,32 |
+| SQuAD, inglés | 20 958 | 490 | 73,2 % | 0,209 | 0,275 |
+| MessIRve, español | 160 364 | 84 258 | 21,0 % | 1,21 | 1,69 |
 
 - **El 21 % de MessIRve no significa 79 % de errores.** Su acervo cubre muchos artículos cercanos. Para un párrafo sobre los
   motores de un automóvil, los primeros resultados son los motores de otros modelos. Es parecido, aunque cuenta como fallo.
-- **Cuesta poco más que buscar unas palabras.** En MessIRve la mediana es 2,32 ms, frente a 1,5 con TF-IDF en la fase 4a, aunque
+- **Cuesta el doble que buscar unas palabras.** En MessIRve la mediana es 1,21 ms, frente a 0,58 con TF-IDF en la fase 4a, aunque
   recorre 1,3 millones de entradas y toca casi todos los documentos.
-- **Los logaritmos dominaban el tiempo.** La primera versión calculaba uno por entrada y tardaba 9,9 ms con otras 400 consultas. Con una
-  tabla por término y los documentos recorridos en orden baja a 2,2 ms, con los mismos resultados.
+- **Los logaritmos dominaban el tiempo.** La primera versión calculaba uno por entrada y tardaba 9,9 ms en un servidor. Con una
+  tabla por término y los documentos recorridos en orden bajó a 2,2 ms allí mismo, con los mismos resultados.
 
 ## Cómo se midió
 
-Usa las [colecciones de la fase 4a](../fase4a/README.md#cómo-se-midió), con semilla 1729, una repetición y un servidor compartido.
+Usa las [colecciones de la fase 4a](../fase4a/README.md#cómo-se-midió), con semilla 1729. Los tiempos son la [mediana de tres rondas](../fase4a/README.md#cómo-se-midió)
+en un Apple M2 Pro.
 Las pruebas comparan cada documento con todos los demás, sin índice.
 
 ```sh

@@ -11,7 +11,7 @@ SERVIDOR = "Servidor compartido"
 MAC = "Apple M2 Pro, 16 GiB, conectado a la corriente"
 PALABRAS = dict(grupo="Palabras", filtros=["Idioma", "Palabras", "Consulta"], eje="n", medidas={},
                 datos="FrequencyWords de Hermit Dave, OpenSubtitles 2018, CC BY-SA 4.0")
-DOCUMENTOS = dict(grupo="Documentos", equipo=SERVIDOR, codigo=None)
+DOCUMENTOS = dict(grupo="Documentos", equipo=MAC, codigo="1cb0ae2181ee0b762edf074cf69c406dcde30ec6")
 SQUAD = "SQuAD 1.1, CC BY-SA 4.0"
 MESSIRVE = "MessIRve, CC BY-NC 4.0"
 SEGUNDOS = dict(construir=["Construcción", "s"])
@@ -45,31 +45,31 @@ MEDICIONES = [
     dict(DOCUMENTOS, id="terminos", nombre="Buscar por términos", archivos={"docs/fase4a/resultados.md": None},
          filtros=["Colección", "Documentos", "Consulta"], eje="n", medidas={}, inicial="ndcg",
          guia="docs/fase4a/README.md",
-         muestra="De 300 a 10 570 consultas, según la colección, y una repetición",
+         muestra="De 300 a 10 570 consultas, según la colección, y mediana de 3 rondas",
          datos=f"SciFact, CC BY 4.0 y ODC-By 1.0. {SQUAD}. XQuAD, CC BY-SA 4.0. {MESSIRVE}",
          nota="Ambos modelos usan el mismo índice invertido. Cambia el puntaje con que se ordenan los documentos."),
     dict(DOCUMENTOS, id="grafos", nombre="Documentos parecidos con k-NN y HSP", archivos={"docs/fase7/resultados.md": None},
          filtros=["Colección", "Documentos", "Visitas por consulta"], eje="consulta", medidas=SEGUNDOS,
-         guia="docs/fase7/README.md", inicial="recall", muestra="300 párrafos apartados por colección y una repetición",
+         guia="docs/fase7/README.md", inicial="recall", muestra="300 párrafos apartados por colección y mediana de 3 rondas",
          datos=f"{SQUAD}. {MESSIRVE}",
-         nota="Conviene comparar el recall con las mismas visitas, porque los tiempos varían hasta 45 %. La construcción suma "
-              "buscar los vecinos, con 4 hilos, y elegir los enlaces."),
+         nota="Conviene comparar el recall con las mismas visitas, porque los tiempos varían hasta 38 % entre rondas. La construcción "
+              "suma buscar los vecinos, con 12 hilos, y elegir los enlaces."),
     dict(DOCUMENTOS, id="nsw", nombre="Documentos parecidos con NSW", archivos={"docs/fase7/resultados-nsw.md": None},
          filtros=["Colección", "Documentos", "Visitas por consulta"], eje="consulta", medidas=SEGUNDOS,
-         guia="docs/fase7/nsw.md", inicial="recall", muestra="300 párrafos apartados por colección y una repetición",
+         guia="docs/fase7/nsw.md", inicial="recall", muestra="300 párrafos apartados por colección y mediana de 3 rondas",
          datos=f"{SQUAD}. {MESSIRVE}",
-         nota="Es otra corrida, así que sus tiempos no se comparan con los de k-NN y HSP. El recall con las mismas visitas sí. "
+         nota="Conviene comparar con k-NN y HSP el recall con las mismas visitas, porque los tiempos se midieron aparte. "
               "La construcción usa 1 hilo."),
     dict(DOCUMENTOS, id="kdtree", nombre="Documentos parecidos con kd-tree", archivos={"docs/fase5/resultados.md": None},
          filtros=["Colección", "Documentos", "Coordenadas"], eje="consulta",
          medidas=dict(recall=["Vecinos conservados", "%"], distancias=["Distancias frente al barrido", "%"]),
-         guia="docs/fase5/README.md", muestra="300 consultas por colección y una repetición", datos=f"{SQUAD}. {MESSIRVE}",
+         guia="docs/fase5/README.md", muestra="300 consultas por colección y mediana de 3 rondas", datos=f"{SQUAD}. {MESSIRVE}",
          nota="El kd-tree y el barrido dan la misma respuesta sobre vectores reducidos. Lo que se pierde es por reducir los "
               "documentos a pocas coordenadas."),
     dict(DOCUMENTOS, id="copias", nombre="Copias con MinHash y LSH", archivos={"docs/fase6/resultados.md": None},
          filtros=["Colección", "Documentos", "Palabras por secuencia"], eje="n",
          medidas=dict(SEGUNDOS, recall=["Parejas con Jaccard ≥ 0.3", "%"]), guia="docs/fase6/README.md",
-         muestra="Todas las parejas de la colección y una repetición", datos=MESSIRVE,
+         muestra="Todas las parejas de la colección y mediana de 3 rondas", datos=MESSIRVE,
          nota="El tiempo es de toda la colección, no de una consulta. En los dos tamaños menores, el porcentaje se calcula con "
               "las parejas publicadas.")
 ]

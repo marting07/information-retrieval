@@ -3,7 +3,7 @@
 ¿Hace falta conocer los vecinos exactos para construir un buen grafo? [HSP y k-NN](README.md) los calculan todos primero. **NSW**, grafo navegable de mundo
 pequeño, inserta los documentos uno por uno y busca los vecinos de cada uno en el propio grafo que va creciendo.
 
-Con 160 064 párrafos se construye en 37 segundos con un hilo, unas 7 veces menos cómputo que HSP. Pero encuentra menos: 75 % frente a 93 %, con 2 000 visitas por consulta.
+Con 160 064 párrafos se construye en 17 segundos con un hilo, frente a 24 con 12 hilos de HSP. Pero encuentra menos: 75 % frente a 93 %, con 2 000 visitas por consulta.
 
 [Motor](../../src/graph.rs) · [Pruebas](../../tests/graph.rs) · [Medición](../../laboratorio/nsw.py) · [Resultados](resultados-nsw.md)
 
@@ -32,11 +32,11 @@ MessIRve, 160 064 párrafos y las mismas 300 consultas que en k-NN y HSP. Las tr
 
 | Grafo | Enlaces por documento | Construcción | 1 000 | 2 000 | 4 000 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| HSP | 23,4 | 68 s con 4 hilos | **81,1 %** | **92,7 %** | **96,6 %** |
-| 16-NN | 24,1 | 67 s con 4 hilos | 75,6 % | 87,6 % | 95,0 % |
-| NSW, 12 enlaces y 500 visitas | 24,0 | 18 s con 1 hilo | 44,0 % | 55,6 % | 66,6 % |
-| NSW, 12 enlaces y 1 000 visitas | 24,0 | 37 s con 1 hilo | 61,4 % | 75,4 % | 82,5 % |
-| NSW, 12 enlaces y 2 000 visitas | 24,0 | 81 s con 1 hilo | 66,5 % | 82,9 % | 90,0 % |
+| HSP | 23,4 | 24 s con 12 hilos | **81,1 %** | **92,7 %** | **96,6 %** |
+| 16-NN | 24,1 | 24 s con 12 hilos | 75,6 % | 87,6 % | 95,0 % |
+| NSW, 12 enlaces y 500 visitas | 24,0 | 9 s con 1 hilo | 44,0 % | 55,6 % | 66,6 % |
+| NSW, 12 enlaces y 1 000 visitas | 24,0 | 17 s con 1 hilo | 61,4 % | 75,4 % | 82,5 % |
+| NSW, 12 enlaces y 2 000 visitas | 24,0 | 34 s con 1 hilo | 66,5 % | 82,9 % | 90,0 % |
 
 - **Las visitas al insertar son lo que más importa.** Duplicarlas de 1 000 a 2 000 duplica el tiempo y sube el recall de 75 a 83 % con 2 000 visitas por consulta.
 - **Más enlaces no ayudan.** Con 6 enlaces se obtiene casi lo mismo que con 12, y con 24 baja, porque cada paso gasta más visitas.
@@ -47,7 +47,7 @@ MessIRve, 160 064 párrafos y las mismas 300 consultas que en k-NN y HSP. Las tr
 
 ## Cómo se midió
 
-Igual que [k-NN y HSP](README.md#cómo-se-midió). Todas las formas tardan unos cinco minutos.
+Igual que [k-NN y HSP](README.md#cómo-se-midió). Todas las formas tardan unos dos minutos y medio.
 
 ```sh
 python3 -B -m laboratorio.nsw ./target/release/proximidad ../colecciones results/nsw.md --descargar
@@ -55,8 +55,8 @@ python3 -B -m laboratorio.nsw ./target/release/proximidad ../colecciones results
 
 ## Límites
 
-- **Conviene comparar por visitas, no por milisegundos.** En el servidor compartido la misma búsqueda en HSP con 2 000 visitas tomó 0,61 ms en una corrida y 0,89 en otra. En
-  una misma corrida, cada visita cuesta casi lo mismo en todos los grafos.
+- **Conviene comparar por visitas, no por milisegundos.** Entre rondas la misma búsqueda cambió hasta 29 %. En
+  una misma ronda, cada visita cuesta casi lo mismo en todos los grafos.
 - La búsqueda usa una sola cola con presupuesto y entradas repartidas. El artículo repite búsquedas desde entradas al azar y se detiene cuando ya no mejora.
 - La construcción usa un hilo, porque cada inserción depende de las anteriores.
 - HNSW, la versión posterior con varias capas, no está incluida.

@@ -1,8 +1,8 @@
 # Fase 7 · Buscar saltando entre documentos parecidos
 
 ¿Se puede llegar a los documentos más parecidos sin recorrer listas de términos? Un grafo une cada documento con otros cercanos, y la
-búsqueda salta de uno a otro. Con 160 064 párrafos, el grafo **HSP** encuentra 93 % de los vecinos en 0,61 ms, frente a 1,57 ms de la
-búsqueda exacta. A cambio, construirlo tarda más de un minuto con cuatro hilos.
+búsqueda salta de uno a otro. Con 160 064 párrafos, el grafo **HSP** encuentra 93 % de los vecinos en 0,40 ms, frente a 1,18 ms de la
+búsqueda exacta. A cambio, construirlo tarda 24 segundos con 12 hilos.
 
 [Motor](../../src/graph.rs) · [Pruebas](../../tests/graph.rs) · [Medición](../../laboratorio/grafos.py) · [Resultados](resultados.md)
 
@@ -46,26 +46,26 @@ El presupuesto es el número de cosenos. Si alcanza para toda la colección, la 
 
 ## Resultados
 
-MessIRve, 160 064 párrafos y 300 párrafos apartados como consulta, que no están en el grafo. La búsqueda exacta tarda 1,57 ms.
+MessIRve, 160 064 párrafos y 300 párrafos apartados como consulta, que no están en el grafo. La búsqueda exacta tarda 1,18 ms.
 
 | Documentos visitados | HSP | 16-NN | 32-NN | 4-NN | HSP ms |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 500 | **60,9 %** | 50,1 % | 44,0 % | 42,8 % | 0,207 |
-| 1 000 | **81,1 %** | 75,6 % | 73,4 % | 62,9 % | 0,320 |
-| 2 000 | **92,7 %** | 87,6 % | 87,0 % | 77,8 % | 0,612 |
-| 4 000 | **96,6 %** | 95,0 % | 94,9 % | 86,3 % | 1,111 |
-| 8 000 | **98,3 %** | 97,0 % | 97,7 % | 90,6 % | 2,143 |
+| 500 | **60,9 %** | 50,1 % | 44,0 % | 42,8 % | 0,126 |
+| 1 000 | **81,1 %** | 75,6 % | 73,4 % | 62,9 % | 0,201 |
+| 2 000 | **92,7 %** | 87,6 % | 87,0 % | 77,8 % | 0,397 |
+| 4 000 | **96,6 %** | 95,0 % | 94,9 % | 86,3 % | 0,700 |
+| 8 000 | **98,3 %** | 97,0 % | 97,7 % | 90,6 % | 1,385 |
 
 - **HSP gana en todos los presupuestos.** Tiene 23,4 enlaces por documento, casi los mismos que 16-NN con 24,1, pero mejor repartidos. También ocupa menos que 32-NN.
 - **Más enlaces no siempre ayudan.** Con pocas visitas, 32-NN gasta el presupuesto en documentos muy parecidos entre sí.
-- **El grafo gana a la búsqueda exacta si se acepta perder algo.** Con 97 % tarda 1,1 ms. Para 98 % ya conviene la exacta.
-- **En colecciones chicas no compensa.** En SQuAD, con 20 658 párrafos, 97 % toma 0,27 ms y la búsqueda exacta 0,29.
-- **Construir es lo caro.** Buscar los 64 vecinos exactos tomó 67 segundos con cuatro hilos. Elegir los enlaces HSP, uno más. El índice invertido se construye en unos 3 segundos.
+- **El grafo gana a la búsqueda exacta si se acepta perder algo.** Con 97 % tarda 0,70 ms. Para 98 % ya conviene la exacta.
+- **En colecciones chicas compensa menos.** En SQuAD, con 20 658 párrafos, 97 % toma 0,13 ms y la búsqueda exacta 0,23. Para 99 % ya tardan casi lo mismo.
+- **Construir es lo caro.** Buscar los 64 vecinos exactos tomó 24 segundos con 12 hilos. Elegir los enlaces HSP, medio más. El índice invertido se construye en unos 2 segundos.
 
 ## Cómo se midió
 
-Usa SQuAD y MessIRve, descritas en la [fase 4a](../fase4a/README.md#cómo-se-midió), con semilla 1729, una repetición y un servidor
-compartido. Tarda cerca de dos minutos. Las consultas usan un solo hilo.
+Usa SQuAD y MessIRve, descritas en la [fase 4a](../fase4a/README.md#cómo-se-midió), con semilla 1729. Los tiempos son la [mediana de tres rondas](../fase4a/README.md#cómo-se-midió)
+en un Apple M2 Pro. Tarda menos de un minuto. Las consultas usan un solo hilo.
 
 ```sh
 python3 -m pip install pyarrow==27.0.0
@@ -76,7 +76,7 @@ python3 -B -m laboratorio.grafos ./target/release/proximidad ../colecciones resu
 ## Límites
 
 - Las consultas son párrafos completos. Una búsqueda de pocas palabras no se parece a casi ningún documento y el grafo no tendría hacia dónde avanzar. No se midió.
-- Los tiempos cambian entre corridas en el servidor compartido, hasta 45 % en la misma búsqueda. El recall por visitas no cambia.
+- Los tiempos cambian entre rondas, hasta 38 % en la misma búsqueda. El recall por visitas no cambia.
 - 300 consultas y una sola elección de las entradas. No se probaron más de 64 candidatos para HSP.
 - La búsqueda exacta también se puede acelerar, por ejemplo empezando por los términos más raros. Esa comparación está pendiente.
 

@@ -319,14 +319,14 @@ class ResultadosPublicados(unittest.TestCase):
         messirve = "MessIRve, español"
         casos = [
             (("altura", "Control", "radio 1", "FHFQT H=16"), dict(n=16384, mediana=1.107, construir=29.2011, mib=3971.0)),
-            (("terminos", messirve, "todas", "BM25"), dict(n=160364, ndcg=0.350, mediana=1.809, p95=2.716, mib=73.1)),
-            (("grafos", messirve, "2000 visitas", "HSP"), dict(n=160064, recall=92.7, construir=68.19, enlaces=23.4)),
-            (("grafos", messirve, "2000 visitas", "Índice invertido, exacto"), dict(recall=100.0, mediana=1.572)),
-            (("nsw", messirve, "4000 visitas", "NSW 12, inserta con 2000 visitas"), dict(recall=90.0, mediana=1.80, construir=81.2)),
-            (("kdtree", messirve, "8 coordenadas", "kd-tree, dispersión"), dict(mediana=0.038, distancias=1.85, recall=0.0)),
-            (("kdtree", messirve, "8 coordenadas", "Barrido, dispersión"), dict(mediana=0.732, distancias=100.0, recall=0.0)),
-            (("copias", messirve, "5 palabras", "MinHash 32 × 4"), dict(n=160364, recall=73.2, jaccard5=98.0, total=4.05)),
-            (("copias", messirve, "3 palabras", "MinHash 64 × 2", 80182), dict(recall=100.0, total=3.52, verificadas=507611)),
+            (("terminos", messirve, "todas", "BM25"), dict(n=160364, ndcg=0.350, mediana=0.620, p95=0.774, mib=73.1)),
+            (("grafos", messirve, "2000 visitas", "HSP"), dict(n=160064, recall=92.7, construir=24.31, enlaces=23.4)),
+            (("grafos", messirve, "2000 visitas", "Índice invertido, exacto"), dict(recall=100.0, mediana=1.182)),
+            (("nsw", messirve, "4000 visitas", "NSW 12, inserta con 2000 visitas"), dict(recall=90.0, mediana=0.64, construir=33.9)),
+            (("kdtree", messirve, "8 coordenadas", "kd-tree, dispersión"), dict(mediana=0.022, distancias=1.85, recall=0.0)),
+            (("kdtree", messirve, "8 coordenadas", "Barrido, dispersión"), dict(mediana=0.573, distancias=100.0, recall=0.0)),
+            (("copias", messirve, "5 palabras", "MinHash 32 × 4"), dict(n=160364, recall=73.2, jaccard5=98.0, total=2.33)),
+            (("copias", messirve, "3 palabras", "MinHash 64 × 2", 80182), dict(recall=100.0, total=2.29, verificadas=507611)),
         ]
         for clave, esperado in casos:
             with self.subTest(clave):
