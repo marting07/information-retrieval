@@ -1,7 +1,7 @@
 # Fase 6 · Copias con MinHash y LSH
 
 ¿Se pueden encontrar las copias y ediciones sin contar todas las secuencias que comparten los textos? Sí. Con 64 bandas de 2 filas se
-recuperan 4 098 de 4 099 parejas en 4,55 segundos, frente a 7,95 de la [búsqueda exacta](../fase4c/README.md), contando la construcción.
+recuperan 4 098 de 4 099 parejas en 2,5 segundos, frente a 3,8 de la [búsqueda exacta](../fase4c/README.md), contando la construcción.
 
 [Motor](../../src/minhash.rs) · [Pruebas](../../tests/minhash.rs) · [Medición](../../laboratorio/minhash.py) · [Resultados](resultados.md)
 
@@ -47,16 +47,16 @@ MessIRve, 160 364 párrafos en español. Cada celda da la parte recuperada y, en
 
 | W | Bandas × filas | Jaccard ≥ 0,3 | Jaccard ≥ 0,5 | Parejas verificadas | Total s | MiB |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 5 | Exacto | 100 % | 100 % | 3 828 931 | 7,95 | 225 |
-| 5 | 32 × 4 | 73,2 % (64,1 %) | 98,0 % (97,6 %) | 3 739 | 4,05 | 131 |
-| 5 | 40 × 3 | 93,8 % (90,8 %) | 100 % (99,9 %) | 7 541 | 4,02 | 126 |
-| **5** | **64 × 2** | **100 %** (100 %) | 100 % (100 %) | 46 177 | **4,55** | 131 |
-| 3 | Exacto | 100 % | 100 % | 305 132 095 | 11,7 | 161 |
-| 3 | 40 × 3 | 88,2 % (90,4 %) | 100 % (99,9 %) | 27 799 | 3,99 | 126 |
-| 3 | 64 × 2 | 100 % (100 %) | 100 % (100 %) | 1 598 009 | 9,03 | 131 |
+| 5 | Exacto | 100 % | 100 % | 3 828 931 | 3,79 | 225 |
+| 5 | 32 × 4 | 73,2 % (64,1 %) | 98,0 % (97,6 %) | 3 739 | 2,33 | 131 |
+| 5 | 40 × 3 | 93,8 % (90,8 %) | 100 % (99,9 %) | 7 541 | 2,32 | 126 |
+| **5** | **64 × 2** | **100 %** (100 %) | 100 % (100 %) | 46 177 | **2,52** | 131 |
+| 3 | Exacto | 100 % | 100 % | 305 132 095 | 7,51 | 161 |
+| 3 | 40 × 3 | 88,2 % (90,4 %) | 100 % (99,9 %) | 27 799 | 2,29 | 126 |
+| 3 | 64 × 2 | 100 % (100 %) | 100 % (100 %) | 1 598 009 | 5,95 | 131 |
 
-- **La ganancia está en construir, no en comparar.** Con W = 5 el índice exacto compara en 0,31 s y LSH en 0,79. Pero el exacto tarda 7,65 s en construirse y las
-  firmas 3,76. Si el índice exacto ya existe, no hace falta LSH.
+- **La ganancia está en construir, no en comparar.** Con W = 5 el índice exacto compara en 0,09 s y LSH en 0,44. Pero el exacto tarda 3,70 s en construirse y las
+  firmas 2,08. Si el índice exacto ya existe, no hace falta LSH.
 - **Las bandas deciden qué se pierde.** Más filas proponen menos parejas y pierden las menos parecidas. Con umbral 0,5 basta 40 × 3. Con 0,3 conviene 64 × 2.
 - **Con secuencias cortas ayuda más.** Con W = 3 hay 305 millones de parejas que comparten algo. LSH verifica 28 mil y termina en un tercio del tiempo, si se
   acepta perder 12 % de las parejas desde 0,3.
@@ -65,7 +65,7 @@ MessIRve, 160 364 párrafos en español. Cada celda da la parte recuperada y, en
 ## Cómo se midió
 
 Usa MessIRve, descrita en la [fase 4a](../fase4a/README.md#cómo-se-midió), sin versiones alteradas. Las funciones son fijas, así que las parejas se repiten en cada
-corrida. Los tiempos son de una repetición en un servidor compartido. El total incluye separar las palabras. La medición
+corrida. Los tiempos son la [mediana de tres rondas](../fase4a/README.md#cómo-se-midió) en un Apple M2 Pro, por columna. El total incluye separar las palabras. La medición
 se detiene si LSH devuelve una pareja que no está en la respuesta exacta.
 
 ```sh
@@ -76,7 +76,7 @@ python3 -B -m laboratorio.minhash ./target/release/proximidad ../colecciones res
 
 ## Límites
 
-- Solo se probó hasta 160 364 documentos. Con W = 5 la ventaja sube de 1,4 a 1,75 veces entre 40 mil y 160 mil, como muestra la tabla de [crecimiento](resultados.md#crecimiento). Con tamaños mayores no se midió.
+- Solo se probó hasta 160 364 documentos. Con W = 5 la ventaja sube de 1,15 a 1,5 veces entre 40 mil y 160 mil, como muestra la tabla de [crecimiento](resultados.md#crecimiento). Con tamaños mayores no se midió.
 - Un solo juego de funciones de dispersión. Con otro cambiarían algunas de las parejas perdidas.
 - El índice exacto podría construirse más rápido, por ejemplo con números en lugar de secuencias completas como claves.
 

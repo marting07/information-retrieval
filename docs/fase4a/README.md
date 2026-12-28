@@ -59,11 +59,11 @@ Cada colección trae sus respuestas correctas. **nDCG@10** premia que aparezcan 
 
 | Colección | Documentos | Consultas | nDCG@10 TF-IDF | nDCG@10 BM25 | Recall@10 BM25 | p50 BM25 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SciFact, inglés | 5 183 | 300 | 0,631 | **0,663** | 0,788 | 0,116 |
-| SQuAD, inglés | 20 958 | 10 570 | 0,735 | **0,802** | 0,901 | 0,293 |
-| XQuAD, español | 240 | 1 190 | 0,944 | **0,949** | 0,987 | 0,015 |
-| XQuAD, inglés | 240 | 1 190 | 0,955 | **0,959** | 0,992 | 0,015 |
-| MessIRve, español | 160 364 | 8 099 | 0,312 | **0,350** | 0,502 | 1,81 |
+| SciFact, inglés | 5 183 | 300 | 0,631 | **0,663** | 0,788 | 0,060 |
+| SQuAD, inglés | 20 958 | 10 570 | 0,735 | **0,802** | 0,901 | 0,122 |
+| XQuAD, español | 240 | 1 190 | 0,944 | **0,949** | 0,987 | 0,017 |
+| XQuAD, inglés | 240 | 1 190 | 0,955 | **0,959** | 0,992 | 0,016 |
+| MessIRve, español | 160 364 | 8 099 | 0,312 | **0,350** | 0,502 | 0,620 |
 
 - **Las búsquedas reales son mucho más difíciles.** MessIRve usa búsquedas hechas desde México. BM25 pone la respuesta entre
   los diez primeros en la mitad de los casos, frente a 99 % en XQuAD. Allí solo hay
@@ -86,8 +86,14 @@ Cada colección trae sus respuestas correctas. **nDCG@10** premia que aparezcan 
 De MessIRve se usan las búsquedas de prueba de México y los párrafos de todos los países. Leerla requiere pyarrow, aquí 27.0.0.
 El resto solo necesita la biblioteca estándar y `--sin-messirve` la omite.
 
-El programa descarga las copias, comprueba tamaño y SHA-256 y las guarda fuera del repositorio. Se usa Rust 1.97.0 en release y Python 3.13.18 en
-un servidor compartido, con una repetición. Los parámetros son los habituales y no se ajustaron con estas consultas.
+El programa descarga las copias, comprueba tamaño y SHA-256 y las guarda fuera del repositorio. Los parámetros son los
+habituales y no se ajustaron con estas consultas.
+
+Los tiempos de las fases 4 a 7 son la mediana de tres rondas en un Apple M2 Pro conectado a la corriente, con macOS 26.5.2, Rust 1.100.1 y
+Python 3.11.4. Se midió el [código](https://github.com/marting07/information-retrieval/commit/1cb0ae2181ee0b762edf074cf69c406dcde30ec6) con las mediciones
+en distinto orden en cada ronda. Los resultados que no son tiempos fueron idénticos en las tres y en una corrida anterior en un servidor. Entre rondas los tiempos
+cambian de 5 a 11 % en el caso típico y hasta 50 % en alguna celda, porque hubo tareas de fondo del sistema. Las
+[tablas de cada ronda](https://github.com/marting07/information-retrieval/tree/058e6e8bb947bcaa1d38b4223309232f4be07a7b) incluyen el registro de esas tareas.
 
 ```sh
 python3 -m pip install pyarrow==27.0.0

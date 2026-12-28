@@ -1,7 +1,7 @@
 # Fase 5 · kd-tree sobre documentos
 
 ¿Se puede evitar comparar con todos los documentos si cada uno es un punto en el espacio? Con 2 a 8 coordenadas sí. Pero
-con tan pocas se pierden casi todos los vecinos verdaderos, y con 16 o más el árbol deja de ayudar.
+con tan pocas se pierden casi todos los vecinos verdaderos, y con 32 o más el árbol casi no ayuda.
 
 [Motor](../../src/kdtree.rs) · [Pruebas](../../tests/kdtree.rs) · [Medición](../../laboratorio/vectores.py) · [Resultados](resultados.md)
 
@@ -47,28 +47,28 @@ MessIRve, 160 364 párrafos en español y 300 consultas de 10 vecinos. «Distanc
 
 | Coordenadas | Dispersión: distancias | Barrido ms | kd-tree ms | Conservados | Términos: distancias | Conservados |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 0,02 % | 0,537 | **0,003** | 0,0 % | 72,2 % | 0,0 % |
-| 4 | 0,08 % | 0,621 | **0,005** | 0,0 % | 28,2 % | 0,0 % |
-| 8 | 1,85 % | 0,732 | **0,038** | 0,0 % | 15,1 % | 0,0 % |
-| 16 | 48,0 % | **1,006** | 1,217 | 0,1 % | 11,6 % | 0,2 % |
-| 32 | 99,5 % | **1,111** | 1,879 | 0,6 % | 52,2 % | 0,7 % |
-| 64 | 100 % | **5,917** | 6,219 | 1,8 % | 87,9 % | 1,2 % |
+| 2 | 0,02 % | 0,569 | **0,001** | 0,0 % | 72,2 % | 0,0 % |
+| 4 | 0,08 % | 0,570 | **0,003** | 0,0 % | 28,2 % | 0,0 % |
+| 8 | 1,85 % | 0,573 | **0,022** | 0,0 % | 15,1 % | 0,0 % |
+| 16 | 48,0 % | 0,589 | **0,456** | 0,1 % | 11,6 % | 0,2 % |
+| 32 | 99,5 % | **0,737** | 1,177 | 0,6 % | 52,2 % | 0,7 % |
+| 64 | 100 % | **1,073** | 2,102 | 1,8 % | 87,9 % | 1,2 % |
 
 - **El árbol es muy bueno en pocas dimensiones.** Con 4 coordenadas mide 1 de cada 1 200 distancias y es más de 100 veces más rápido que el barrido.
-- **Entre 8 y 16 deja de servir.** Con más ejes las distancias se parecen entre sí y casi siempre cabe un vecino al otro lado. Es
+- **Entre 8 y 32 deja de servir.** Con 16 ya compara la mitad de los puntos y ahorra una cuarta parte del tiempo. Con 32 los compara todos y tarda más que el barrido. Con más ejes las distancias se parecen entre sí y casi siempre cabe un vecino al otro lado. Es
   el mismo efecto que con [las palabras](../fase3b4/README.md), más marcado.
 - **Pocas coordenadas no representan un documento.** Ni con 64 se conserva 2 % de los vecinos. Un párrafo se distingue por sus palabras raras, y
   hay 241 841 términos distintos.
 - **Con términos, muchos vectores son iguales.** Con 2 coordenadas solo 36 % de los documentos tiene alguno de los dos términos, y muchos empatan.
   Por eso el árbol descarta menos que con 8 o 16.
-- **Para documentos conviene el índice invertido.** Encuentra los vecinos exactos con todos los términos en 2,6 ms en esta misma corrida.
+- **Para documentos conviene el índice invertido.** Encuentra los vecinos exactos con todos los términos en 1,2 ms en esta misma medición.
 
 El kd-tree sigue siendo una buena opción para datos que ya tienen pocas dimensiones, como coordenadas geográficas o colores.
 
 ## Cómo se midió
 
-Usa SQuAD y MessIRve, descritas en la [fase 4a](../fase4a/README.md#cómo-se-midió), con semilla 1729, una repetición y un servidor
-compartido. Tarda unos dos minutos. El programa se detiene si el árbol y el barrido difieren en algún vecino o distancia.
+Usa SQuAD y MessIRve, descritas en la [fase 4a](../fase4a/README.md#cómo-se-midió), con semilla 1729. Los tiempos son la [mediana de tres rondas](../fase4a/README.md#cómo-se-midió)
+en un Apple M2 Pro. Tarda unos dos minutos. El programa se detiene si el árbol y el barrido difieren en algún vecino o distancia.
 
 ```sh
 python3 -m pip install pyarrow==27.0.0

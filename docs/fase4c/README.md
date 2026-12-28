@@ -43,14 +43,14 @@ La tabla da la parte de cada versión que se detecta en MessIRve, entre 166 364 
 
 | W | Umbral | Copia | 5 % alterado | 10 % | 20 % | 40 % | Oraciones reordenadas | Comparar todo |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 3 | 0,3 | 100 % | 100 % | 100 % | 88,1 % | 1,2 % | 100 % | 5,50 s |
-| 3 | 0,5 | 100 % | 99,8 % | 88,4 % | 13,0 % | 0 % | 100 % | 5,50 s |
-| **5** | **0,3** | 100 % | 99,9 % | 90,6 % | 17,6 % | 0 % | 100 % | **0,34 s** |
-| 5 | 0,5 | 100 % | 88,9 % | 33,2 % | 0,9 % | 0 % | 100 % | 0,34 s |
-| 8 | 0,3 | 100 % | 92,6 % | 47,7 % | 1,5 % | 0 % | 100 % | 0,15 s |
+| 3 | 0,3 | 100 % | 100 % | 100 % | 88,1 % | 1,2 % | 100 % | 4,04 s |
+| 3 | 0,5 | 100 % | 99,8 % | 88,4 % | 13,0 % | 0 % | 100 % | 4,04 s |
+| **5** | **0,3** | 100 % | 99,9 % | 90,6 % | 17,6 % | 0 % | 100 % | **0,10 s** |
+| 5 | 0,5 | 100 % | 88,9 % | 33,2 % | 0,9 % | 0 % | 100 % | 0,10 s |
+| 8 | 0,3 | 100 % | 92,6 % | 47,7 % | 1,5 % | 0 % | 100 % | 0,04 s |
 
 - **W = 5 con umbral 0,3 es un buen punto de partida.** Encuentra 9 de cada 10 textos con 10 % de palabras alteradas y compara
-  todo en 0,34 s, después de 8,7 s de construcción. Para ediciones mayores conviene W = 3, que tarda 16 veces más en comparar.
+  todo en 0,10 s, después de 4,2 s de construcción. Para ediciones mayores conviene W = 3, que tarda 40 veces más en comparar.
 - **El mismo tema casi no confunde.** En SQuAD, 23 de 549 837 parejas del mismo artículo pasan de 0,3 con W = 5. Entre
   artículos distintos hay 20, y algunas son ediciones reales, como la misma noticia en los artículos de dos músicos.
 - **Las plantillas sí confunden.** En MessIRve hay 4 018 parejas de artículos distintos sobre ese umbral. Al revisar una muestra
@@ -59,8 +59,8 @@ La tabla da la parte de cada versión que se detecta en MessIRve, entre 166 364 
 
 ## Cómo se midió
 
-Usa SQuAD y MessIRve, descritas en la [fase 4a](../fase4a/README.md#cómo-se-midió), con semilla 1729, una repetición y un servidor
-compartido. Los párrafos alterados tienen al menos 40 palabras y dos oraciones. Las pruebas comparan los conjuntos de todas las parejas, sin índice.
+Usa SQuAD y MessIRve, descritas en la [fase 4a](../fase4a/README.md#cómo-se-midió), con semilla 1729. Los tiempos son la [mediana de tres rondas](../fase4a/README.md#cómo-se-midió)
+en un Apple M2 Pro. Los párrafos alterados tienen al menos 40 palabras y dos oraciones. Las pruebas comparan los conjuntos de todas las parejas, sin índice.
 
 ```sh
 python3 -m pip install pyarrow==27.0.0
