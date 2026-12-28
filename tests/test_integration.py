@@ -295,14 +295,43 @@ class ResultadosPublicados(unittest.TestCase):
     def test_conserva_cada_valor_de_las_tablas(self):
         mediciones = {m["id"]: m for m in resultados.reunir()}
         self.assertEqual({k: len(m["filas"]) for k, m in mediciones.items()},
-                         {"fqt": 80, "matriz": 560, "costo": 120, "permutantes": 176})
+                         {"fqt": 80, "matriz": 560, "costo": 120, "permutantes": 176, "altura": 120, "terminos": 10, "grafos": 60,
+                          "nsw": 42, "kdtree": 60, "copias": 18})
         for m in mediciones.values():
             claves = [(f["n"], f["idioma"], f["consulta"], f["metodo"]) for f in m["filas"]]
             self.assertEqual(len(set(claves)), len(claves))
             self.assertTrue(all((resultados.RAIZ / ruta).is_file() for ruta in [m["guia"], *m["tablas"]]))
             for f in m["filas"]:
-                self.assertTrue(f["mediana"] or f["media"])
-                self.assertEqual(f["familia"] == "Permutantes", f["metodo"].startswith(("Completo", "Invertido")))
+                self.assertTrue(f.get("mediana") or f.get("media") or f.get("total"))
+                if m["grupo"] == "Palabras":
+                    self.assertEqual(f["aprox"], f["metodo"].startswith(("Completo", "Invertido")))
+                else:
+                    self.assertTrue(f["aprox"] == (f.get("recall") is not None and f["familia"] != "Exacto"))
+
+    def test_une_las_tablas_de_documentos(self):
+        mediciones = {m["id"]: m["filas"] for m in resultados.reunir()}
+
+        def buscar(medicion, coleccion, caso, metodo, n=None):
+            fila, = [f for f in mediciones[medicion] if (f["idioma"], f["consulta"], f["metodo"]) == (coleccion, caso, metodo)
+                     and n in (None, f["n"])]
+            return fila
+
+        messirve = "MessIRve, español"
+        casos = [
+            (("altura", "Control", "radio 1", "FHFQT H=16"), dict(n=16384, mediana=1.107, construir=29.2011, mib=3971.0)),
+            (("terminos", messirve, "todas", "BM25"), dict(n=160364, ndcg=0.350, mediana=1.809, p95=2.716, mib=73.1)),
+            (("grafos", messirve, "2000 visitas", "HSP"), dict(n=160064, recall=92.7, construir=68.19, enlaces=23.4)),
+            (("grafos", messirve, "2000 visitas", "Índice invertido, exacto"), dict(recall=100.0, mediana=1.572)),
+            (("nsw", messirve, "4000 visitas", "NSW 12, inserta con 2000 visitas"), dict(recall=90.0, mediana=1.80, construir=81.2)),
+            (("kdtree", messirve, "8 coordenadas", "kd-tree, dispersión"), dict(mediana=0.038, distancias=1.85, recall=0.0)),
+            (("kdtree", messirve, "8 coordenadas", "Barrido, dispersión"), dict(mediana=0.732, distancias=100.0, recall=0.0)),
+            (("copias", messirve, "5 palabras", "MinHash 32 × 4"), dict(n=160364, recall=73.2, jaccard5=98.0, total=4.05)),
+            (("copias", messirve, "3 palabras", "MinHash 64 × 2", 80182), dict(recall=100.0, total=3.52, verificadas=507611)),
+        ]
+        for clave, esperado in casos:
+            with self.subTest(clave):
+                fila = buscar(*clave)
+                self.assertEqual({k: fila[k] for k in esperado}, esperado)
 
     def test_lee_ambos_formatos_y_rechaza_columnas_nuevas(self):
         ancha = ("| N | Idioma | Consulta | Semillas | Barrido filtrado | BKT |\n| ---: | --- | --- | ---: | ---: | ---: |\n"

@@ -59,7 +59,7 @@ más rápida? Mediremos por idioma, sin mezclar resultados de distintos tamaños
 | [3b.2](docs/fase3b2/README.md) | Tomar muestras anidadas de 10, 25, 50, 100, 250 y 500 mil y un millón por idioma. Guardar y reanudar bloques verificados. Llegar a diez millones solo con fuentes suficientes y memoria disponible. | Sin inflar las listas con duplicados. Fijar consultas comunes, separar ajuste y evaluación, variar semillas y registrar límites de recursos. |
 | [3b.3](docs/fase3b3/README.md) | Comparar barrido, barrido filtrado, BKT y FQA en la matriz de 3b.2. Medir [permutantes](docs/fase3b3/permutantes.md) y [FQT](docs/fase3b3/fqt.md) aparte. | Exigir igualdad para métodos exactos y medir recall@k para aproximados. Registrar construcción, memoria, distancias, p50, p95 y consultas por segundo. |
 | [3b.4](docs/fase3b4/README.md) | Muestrear pares y estudiar la distribución de distancias. | Comparar histogramas y estimaciones de dimensión intrínseca por idioma y longitud con la poda observada. |
-| [3b.5](docs/fase3b5/README.md) | Incorporar resultados al explorador visual. | Filtrar por idioma, tamaño, índice y consulta. Mostrar costo, calidad, variabilidad y procedencia de los agregados. |
+| [3b.5](docs/fase3b5/README.md) | Incorporar resultados de palabras y documentos al explorador visual. | Filtrar por idioma o colección, tamaño, índice y consulta. Mostrar costo, calidad, variabilidad y procedencia de los agregados. |
 | [3b.6](docs/fase3b6/README.md) | Estimar cuándo se amortiza cada índice. | Repetir desde una copia limpia y justificar cuándo elegir barrido, búsqueda exacta indexada o aproximación según memoria, latencia y cobertura. |
 
 ## Documentos
